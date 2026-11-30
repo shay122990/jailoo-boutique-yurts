@@ -12,17 +12,16 @@ export const formatDistanceFromNow = (dateStr) =>
 function ReservationCard({ booking, onDelete }) {
   const {
     id,
-    guestId,
     startDate,
     endDate,
     numNights,
     totalPrice,
     numGuests,
-    status,
     created_at,
     yurts: { name, image },
     experiences,
     isPaid,
+    hasBreakfast,
   } = booking;
 
   const pastBooking =
@@ -30,7 +29,7 @@ function ReservationCard({ booking, onDelete }) {
 
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-pink bg-white sm:flex-row">
-      <div className="relative h-44 w-full shrink-0 sm:h-32 sm:w-32">
+      <div className="relative h-44 w-full shrink-0 sm:h-auto sm:min-h-32 sm:w-32">
         <Image
           src={image}
           alt={`Yurt ${name}`}
@@ -46,13 +45,30 @@ function ReservationCard({ booking, onDelete }) {
             {numNights} nights in Yurt {name}
           </h3>
 
-          <span
-            className={`flex h-7 w-fit shrink-0 items-center rounded-md px-3 text-xs font-bold uppercase ${
-              pastBooking ? "bg-peach text-plum" : "bg-teal text-white"
-            }`}
-          >
-            {pastBooking ? "Past" : "Upcoming"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isPaid ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
+                Paid
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-salmon">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Payment pending
+              </span>
+            )}
+
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-salmon">
+              {hasBreakfast ? "Breakfast Included" : null}
+            </span>
+            <span
+              className={`flex h-7 w-fit shrink-0 items-center rounded-md px-3 text-xs font-bold uppercase ${
+                pastBooking ? "bg-peach text-plum" : "bg-teal text-white"
+              }`}
+            >
+              {pastBooking ? "Past" : "Upcoming"}
+            </span>
+          </div>
         </div>
 
         <p className="text-sm leading-relaxed text-plum/70 sm:text-base">
@@ -79,17 +95,6 @@ function ReservationCard({ booking, onDelete }) {
           <p className="w-full text-xs text-plum/50 sm:ml-auto sm:w-auto sm:text-right">
             Booked {format(new Date(created_at), "EEE, MMM dd yyyy, p")}
           </p>
-          {isPaid ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
-              Paid
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-              Payment pending
-            </span>
-          )}
         </div>
       </div>
 

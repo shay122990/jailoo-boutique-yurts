@@ -146,7 +146,7 @@ export async function createBooking(bookingData, formData) {
     totalPrice,
     extrasPrice: 0,
     isPaid: false,
-    hasBreakfast: false,
+    hasBreakfast: JSON.parse(formData.get("hasBreakfast")),
     status: "unconfirmed",
   };
 

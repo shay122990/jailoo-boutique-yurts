@@ -98,6 +98,27 @@ function ReservationForm({ yurt, experiences, user }) {
         </div>
         <div className="space-y-3">
           <label
+            htmlFor="hasBreakfast"
+            className="block text-sm font-semibold text-plum"
+          >
+            Include breakfast
+          </label>
+
+          <select
+            name="hasBreakfast"
+            id="hasBreakfast"
+            className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            required
+          >
+            <option value="">Would you like to include breakfast?</option>
+
+            <option value="true">yes</option>
+            <option value="false">no</option>
+          </select>
+        </div>
+
+        <div className="space-y-3">
+          <label
             htmlFor="experienceId"
             className="block text-sm font-semibold text-plum"
           >
