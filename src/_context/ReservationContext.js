@@ -7,10 +7,29 @@ const initialState = { from: null, to: null };
 
 function ReservationProvider({ children }) {
   const [range, setRange] = useState(initialState);
-  const resetRange = () => setRange(initialState);
+  const [hasBreakfast, setHasBreakfast] = useState(null);
+  const [numGuests, setNumGuests] = useState(null);
+  const resetRange = () => setRange(initialState); // for date selector btn
+
+  const resetReservation = function () {
+    setRange(initialState);
+    setHasBreakfast(null);
+    setNumGuests(null);
+  };
 
   return (
-    <ReservationContext.Provider value={{ range, setRange, resetRange }}>
+    <ReservationContext.Provider
+      value={{
+        range,
+        setRange,
+        hasBreakfast,
+        setHasBreakfast,
+        numGuests,
+        setNumGuests,
+        resetReservation,
+        resetRange,
+      }}
+    >
       {children}
     </ReservationContext.Provider>
   );

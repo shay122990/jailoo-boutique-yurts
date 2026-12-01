@@ -8,14 +8,28 @@ import SubmitButton from "../../../_components/SubmitButton";
 import { UserCircleIcon } from "@heroicons/react/24/outline";
 
 function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
-  const { range, resetRange } = useReservation();
+  const {
+    range,
+    hasBreakfast,
+    setHasBreakfast,
+    numGuests,
+    setNumGuests,
+    resetReservation,
+  } = useReservation();
   const { capacity, price, discount, id } = yurt;
 
   const startDate = range.from;
   const endDate = range.to;
 
-  const numNights = differenceInDays(endDate, startDate);
-  const yurtPrice = numNights * (price - discount);
+  const numNights =
+    startDate && endDate ? differenceInDays(endDate, startDate) : 0;
+
+  const regularPrice = Number(price) || 0;
+  const discountPercentage = Number(discount) || 0;
+
+  const discountedPrice = regularPrice * (1 - discountPercentage / 100);
+
+  const yurtPrice = numNights * discountedPrice;
 
   const bookingData = {
     startDate,
@@ -71,7 +85,7 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
       <form
         action={async (formData) => {
           await createBookingWithData(formData);
-          resetRange();
+          resetReservation();
         }}
         className="flex flex-1 flex-col gap-7 p-8 sm:p-10"
       >
@@ -87,6 +101,12 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
             name="numGuests"
             id="numGuests"
             className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            value={numGuests === null ? "" : String(numGuests)}
+            onChange={(e) =>
+              setNumGuests(
+                e.target.value === "" ? null : Number(e.target.value),
+              )
+            }
             required
           >
             <option value="">Select number of guests...</option>
@@ -114,6 +134,12 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
             id="hasBreakfast"
             className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
             required
+            value={hasBreakfast === null ? "" : String(hasBreakfast)}
+            onChange={(e) =>
+              setHasBreakfast(
+                e.target.value === "" ? null : e.target.value === "true",
+              )
+            }
           >
             <option value="">Would you like to include breakfast?</option>
 

@@ -58,6 +58,7 @@ async function Reservation({ yurt }) {
             settings={settings}
             bookedDates={bookedDates}
             yurt={yurt}
+            breakfastPrice={breakfastPrice}
           />
 
           {session?.user ? (

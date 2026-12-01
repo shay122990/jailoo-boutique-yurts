@@ -130,25 +130,47 @@ export async function createBooking(bookingData, formData) {
   if (!yurt) {
     throw new Error("Yurt not found");
   }
+
   const hasBreakfast = JSON.parse(formData.get("hasBreakfast"));
+  const numGuests = Number(formData.get("numGuests"));
 
-  const nightlyYurtPrice = yurt.discount
-    ? yurt.price - yurt.discount
-    : yurt.price;
+  if (!["true", "false"].includes(formData.get("hasBreakfast"))) {
+    throw new Error("Invalid breakfast selection");
+  }
 
-  const yurtPrice = nightlyYurtPrice * numNights;
+  if (!Number.isInteger(numGuests) || numGuests < 1) {
+    throw new Error("Invalid number of guests");
+  }
+
+  if (!Number.isFinite(bookingData.numNights) || bookingData.numNights < 1) {
+    throw new Error("Invalid booking dates");
+  }
+
+  if (numGuests > yurt.capacity) {
+    throw new Error("Guest count exceeds yurt capacity");
+  }
+
+  const regularPrice = Number(yurt.price);
+  const discount = Number(yurt.discount) || 0;
+
+  const discountedPrice = regularPrice * (1 - discount / 100);
+
+  const yurtPrice = discountedPrice * bookingData.numNights;
 
   const breakfastCost = hasBreakfast
-    ? bookingData.breakfastPrice * numNights
+    ? Number(bookingData.breakfastPrice) * numGuests * bookingData.numNights
     : 0;
 
   const totalPrice = yurtPrice + breakfastCost;
 
   // create the pending booking in supabase
   const newBooking = {
-    ...bookingData,
+    startDate: bookingData.startDate,
+    endDate: bookingData.endDate,
+    numNights: bookingData.numNights,
+    yurtId: bookingData.yurtId,
     guestId: session.user.guestId,
-    numGuests: Number(formData.get("numGuests")),
+    numGuests,
     experienceId: formData.get("experienceId")
       ? Number(formData.get("experienceId"))
       : null,

@@ -15,6 +15,7 @@ TODO
    refunded Payment refunded View only
 7. create a separate component for reservation card info (paid, hasBreakfast, upcoming )
 8. error message ui fix and style button
+9. on yurtID page fix responsiveness on yurt info
 
 CONNECT:
 for local listener : stripe listen --events checkout.session.completed --forward-to localhost:3000/api/webhook/stripe
