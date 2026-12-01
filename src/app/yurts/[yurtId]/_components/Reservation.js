@@ -2,6 +2,7 @@ import { CalendarDaysIcon, SparklesIcon } from "@heroicons/react/24/outline";
 
 import {
   getBookedDatesByYurtId,
+  getExperiences,
   getYurtSettings,
 } from "../../../../_lib/data-service";
 
@@ -10,12 +11,14 @@ import ReservationForm from "./ReservationForm";
 import LoginMessage from "../../../_components/LoginMessage";
 import { auth } from "../../../../_lib/auth";
 
-async function Reservation({ yurt, experiences }) {
-  const [settings, bookedDates] = await Promise.all([
+async function Reservation({ yurt }) {
+  const [settings, bookedDates, experiences] = await Promise.all([
     getYurtSettings(),
     getBookedDatesByYurtId(yurt.id),
+    getExperiences(),
   ]);
   const session = await auth();
+  const breakfastPrice = settings.breakfastPrice;
 
   return (
     <section id="reservation" className="bg-pink/20 px-5 py-16 sm:px-8 ">
@@ -62,6 +65,7 @@ async function Reservation({ yurt, experiences }) {
               yurt={yurt}
               user={session.user}
               experiences={experiences}
+              breakfastPrice={breakfastPrice}
             />
           ) : (
             <LoginMessage />

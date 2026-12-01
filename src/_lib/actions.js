@@ -130,8 +130,19 @@ export async function createBooking(bookingData, formData) {
   if (!yurt) {
     throw new Error("Yurt not found");
   }
-  const yurtPrice = yurt.discount ? yurt.price - yurt.discount : yurt.price;
-  const totalPrice = yurtPrice * bookingData.numNights;
+  const hasBreakfast = JSON.parse(formData.get("hasBreakfast"));
+
+  const nightlyYurtPrice = yurt.discount
+    ? yurt.price - yurt.discount
+    : yurt.price;
+
+  const yurtPrice = nightlyYurtPrice * numNights;
+
+  const breakfastCost = hasBreakfast
+    ? bookingData.breakfastPrice * numNights
+    : 0;
+
+  const totalPrice = yurtPrice + breakfastCost;
 
   // create the pending booking in supabase
   const newBooking = {
@@ -144,9 +155,8 @@ export async function createBooking(bookingData, formData) {
     observations: (formData.get("observations") || "").slice(0, 1000),
     yurtPrice,
     totalPrice,
-    extrasPrice: 0,
     isPaid: false,
-    hasBreakfast: JSON.parse(formData.get("hasBreakfast")),
+    hasBreakfast,
     status: "unconfirmed",
   };
 

@@ -7,7 +7,7 @@ import { createBooking } from "../../../../_lib/actions";
 import SubmitButton from "../../../_components/SubmitButton";
 import { UserCircleIcon } from "@heroicons/react/24/outline";
 
-function ReservationForm({ yurt, experiences, user }) {
+function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
   const { range, resetRange } = useReservation();
   const { capacity, price, discount, id } = yurt;
 
@@ -23,7 +23,9 @@ function ReservationForm({ yurt, experiences, user }) {
     numNights,
     yurtPrice,
     yurtId: id,
+    breakfastPrice,
   };
+
   const createBookingWithData = createBooking.bind(null, bookingData);
 
   return (
@@ -102,6 +104,9 @@ function ReservationForm({ yurt, experiences, user }) {
             className="block text-sm font-semibold text-plum"
           >
             Include breakfast
+            <p className="text-xs text-bg/60">
+              Breakfast is charged per guest per night.
+            </p>
           </label>
 
           <select
