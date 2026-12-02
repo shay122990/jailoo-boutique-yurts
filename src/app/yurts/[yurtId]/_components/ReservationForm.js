@@ -100,7 +100,7 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
           <select
             name="numGuests"
             id="numGuests"
-            className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            className="appearance-none w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
             value={numGuests === null ? "" : String(numGuests)}
             onChange={(e) =>
               setNumGuests(

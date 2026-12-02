@@ -1,10 +1,13 @@
 "use client";
+
 import { useActionState } from "react";
 import { sendContactEnquiry } from "../../../_lib/actions";
 import SubmitButton from "../../_components/SubmitButton";
-
-const inputClass =
-  "mt-2 w-full border border-[#dedbce] bg-[#fdfcf9] px-4 py-3 text-sm text-[#414938] outline-none transition-colors placeholder:text-[#aaa99e] focus:border-[#7c8067]";
+import FormField from "../../_components/FormField";
+import FormInput from "../../_components/FormInput";
+import FormSelect from "../../_components/FormSelect";
+import FormTextarea from "../../_components/FormTextarea";
+import { formInput } from "../../_styles/formStyles";
 
 export default function ContactForm() {
   const initialState = {
@@ -17,55 +20,38 @@ export default function ContactForm() {
   return (
     <form action={formAction} className="space-y-6">
       <div className="grid gap-6 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="name"
-            className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-          >
-            Your name *
-          </label>
-          <input
+        <FormField label="Your name *" htmlFor="name">
+          <FormInput
             id="name"
             name="name"
             type="text"
             autoComplete="name"
             placeholder="Full name"
             required
-            className={inputClass}
+            className={formInput}
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="email"
-            className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-          >
-            Email address *
-          </label>
-          <input
+        <FormField label="Email address *" htmlFor="email">
+          <FormInput
             id="email"
             name="email"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
             required
-            className={inputClass}
+            className={formInput}
           />
-        </div>
+        </FormField>
       </div>
-      <div>
-        <label
-          htmlFor="enquiry"
-          className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-        >
-          What are you enquiring about? *
-        </label>
-        <select
+
+      <FormField label="What are you enquiring about? *" htmlFor="enquiry">
+        <FormSelect
           id="enquiry"
           name="enquiry"
           required
           defaultValue=""
-          className={inputClass}
+          className={formInput}
         >
           <option value="" disabled>
             Select an enquiry
@@ -74,80 +60,63 @@ export default function ContactForm() {
           <option value="experiences">Experiences and activities</option>
           <option value="booking">An existing booking</option>
           <option value="other">Something else</option>
-        </select>
-      </div>
+        </FormSelect>
+      </FormField>
+
       <div className="grid gap-6 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="arrival"
-            className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-          >
-            Arrival date
-          </label>
-          <input
+        <FormField label="Arrival date" htmlFor="arrival">
+          <FormInput
             id="arrival"
             name="arrival"
             type="date"
-            className={inputClass}
+            className={formInput}
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="guests"
-            className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-          >
-            Number of guests
-          </label>
-          <select
+        <FormField label="Number of guests" htmlFor="guests">
+          <FormSelect
             id="guests"
             name="guests"
             defaultValue="2"
-            className={inputClass}
+            className={formInput}
           >
             <option value="1">1 guest</option>
             <option value="2">2 guests</option>
             <option value="3">3 guests</option>
             <option value="4">4 guests</option>
             <option value="5+">5 or more</option>
-          </select>
-        </div>
+          </FormSelect>
+        </FormField>
       </div>
-      <div>
-        <label
-          htmlFor="message"
-          className="text-xs uppercase tracking-[0.15em] text-[#686a60]"
-        >
-          Your message *
-        </label>
-        <textarea
+
+      <FormField label="Your message *" htmlFor="message">
+        <FormTextarea
           id="message"
           name="message"
           rows={5}
           required
           placeholder="Tell us a little about the stay you have in mind..."
-          className={`${inputClass} resize-y`}
+          className="resize-y"
         />
-      </div>
-      <SubmitButton pendingLabel="Sending...">Send your enquire</SubmitButton>
+      </FormField>
 
-      <p className="text-xs leading-5 text-[#858579]">
+      <SubmitButton pendingLabel="Sending...">Send your enquiry</SubmitButton>
+
+      <p className="text-xs leading-5 text-bg/60">
         Fields marked with * are required.
       </p>
 
-      <div>
-        {state.status === "success" && (
-          <p role="status" className="text-lg text-teal">
-            {state.message}
-          </p>
-        )}
+      {state.status === "success" && (
+        <p role="status" className="text-lg text-teal">
+          {state.message}
+        </p>
+      )}
 
-        {state.status === "error" && (
-          <p role="alert" className="text-lg text-red">
-            {state.message}
-          </p>
-        )}
-      </div>
+      {state.status === "error" && (
+        <p role="alert" className="text-lg text-red">
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }
