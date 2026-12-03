@@ -6,6 +6,10 @@ import { differenceInDays } from "date-fns";
 import { createBooking } from "../../../../_lib/actions";
 import SubmitButton from "../../../_components/SubmitButton";
 import { UserCircleIcon } from "@heroicons/react/24/outline";
+import FormField from "../../../_components/FormField";
+import { formInput } from "../../../_styles/formStyles";
+import FormSelect from "../../../_components/FormSelect";
+import FormTextarea from "../../../_components/FormTextarea";
 
 function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
   const {
@@ -89,18 +93,10 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
         }}
         className="flex flex-1 flex-col gap-7 p-8 sm:p-10"
       >
-        <div className="space-y-3">
-          <label
-            htmlFor="numGuests"
-            className="block text-sm font-semibold text-plum"
-          >
-            Number of guests
-          </label>
-
-          <select
-            name="numGuests"
+        <FormField label="Number of guests" htmlFor="numGuests">
+          <FormSelect
             id="numGuests"
-            className="appearance-none w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            name="numGuests"
             value={numGuests === null ? "" : String(numGuests)}
             onChange={(e) =>
               setNumGuests(
@@ -108,6 +104,7 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
               )
             }
             required
+            className={formInput}
           >
             <option value="">Select number of guests...</option>
 
@@ -116,23 +113,18 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
                 {x} {x === 1 ? "guest" : "guests"}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="space-y-3">
-          <label
-            htmlFor="hasBreakfast"
-            className="block text-sm font-semibold text-plum"
-          >
-            Include breakfast
-            <p className="text-xs text-bg/60">
-              Breakfast is charged per guest per night.
-            </p>
-          </label>
+          </FormSelect>
+        </FormField>
 
-          <select
+        <FormField
+          label="Include breakfast"
+          htmlFor="hasBreakfast"
+          hint="Breakfast is charged per guest per night."
+        >
+          <FormSelect
             name="hasBreakfast"
             id="hasBreakfast"
-            className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            className={formInput}
             required
             value={hasBreakfast === null ? "" : String(hasBreakfast)}
             onChange={(e) =>
@@ -145,26 +137,20 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
 
             <option value="true">yes</option>
             <option value="false">no</option>
-          </select>
-        </div>
+          </FormSelect>
+        </FormField>
 
-        <div className="space-y-3">
-          <label
-            htmlFor="experienceId"
-            className="block text-sm font-semibold text-plum"
-          >
-            Experience
-            <p className="text-xs text-bg/60">
-              Optional · Additional experiences are available to book at check
-              in with extra charge.
-            </p>
-          </label>
-
-          <select
+        <FormField
+          label="Experience"
+          htmlFor="experienceId"
+          hint="Additional experiences are available to book at check
+              in with extra charge."
+        >
+          <FormSelect
             name="experienceId"
             id="experienceId"
             defaultValue=""
-            className="w-full rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors focus:border-purple focus:ring-2 focus:ring-purple/15"
+            className={formInput}
           >
             <option value="">No experience selected</option>
 
@@ -173,26 +159,18 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
                 {experience.title}
               </option>
             ))}
-          </select>
-        </div>
+          </FormSelect>
+        </FormField>
 
-        <div className="space-y-3">
-          <label
-            htmlFor="observations"
-            className="block text-sm font-semibold text-plum"
-          >
-            Special requests
-            <span className="ml-2 font-normal text-bg/50">(Optional)</span>
-          </label>
-
-          <textarea
-            name="observations"
+        <FormField label="Special requests" htmlFor="observations">
+          <FormTextarea
             id="observations"
+            name="observations"
             rows={5}
-            className="w-full resize-none rounded-lg border border-plum/15 bg-pink/30 px-4 py-3.5 text-sm text-bg outline-none transition-colors placeholder:text-bg/40 focus:border-purple focus:ring-2 focus:ring-purple/15"
             placeholder="Any pets, allergies, or special requirements?"
+            className="resize-y"
           />
-        </div>
+        </FormField>
 
         {/* Bottom */}
         <div className="mt-auto flex flex-col gap-4 border-t border-plum/15 pt-6 sm:flex-row sm:items-center sm:justify-between">

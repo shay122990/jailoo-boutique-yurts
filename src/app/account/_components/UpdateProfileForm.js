@@ -1,70 +1,60 @@
 import { updateGuestProfile } from "../../../_lib/actions";
+import FormField from "../../_components/FormField";
+import FormInput from "../../_components/FormInput";
 import SubmitButton from "../../_components/SubmitButton";
+import { editInput, formInput } from "../../_styles/formStyles";
 
 function UpdateProfileForm({ children, guest }) {
   const { fullName, email, nationalID, countryFlag } = guest;
-
-  const inputStyles =
-    "w-full rounded-md border border-pink bg-[#fdf8fa] px-4 py-3 text-plum shadow-sm outline-none transition placeholder:text-plum/40 focus:border-purple focus:ring-2 focus:ring-purple/15 disabled:cursor-not-allowed disabled:bg-pink/20 disabled:text-plum/50";
-
-  const labelStyles = "font-medium text-plum";
 
   return (
     <form
       action={updateGuestProfile}
       className="mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-xl border border-pink bg-white p-4 shadow-sm sm:gap-7 sm:p-8 lg:p-10"
     >
-      <div className="space-y-2">
-        <label htmlFor="fullName" className={labelStyles}>
-          Full name
-        </label>
-        <input
+      <FormField label="Full name" htmlFor="fullName">
+        <FormInput
           id="fullName"
           defaultValue={fullName}
           name="fullName"
           disabled
           placeholder="Your full name"
-          className={inputStyles}
+          className={formInput}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-2">
-        <label htmlFor="email" className={labelStyles}>
-          Email address
-        </label>
-        <input
+      <FormField label="Email address" htmlFor="email">
+        <FormInput
           id="email"
           defaultValue={email}
           name="email"
           disabled
           placeholder="Your email address"
-          className={inputStyles}
+          className={formInput}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label htmlFor="nationality" className={labelStyles}>
-            Where are you from?
-          </label>
-          {countryFlag && <span className="text-2xl">{countryFlag}</span>}
-        </div>
+      <FormField
+        label={
+          <div className="flex items-center justify-between">
+            <span>Where are you from?</span>
+            {countryFlag && <span className="text-2xl">{countryFlag}</span>}
+          </div>
+        }
+        htmlFor="nationality"
+      >
         {children}
-      </div>
+      </FormField>
 
-      <div className="space-y-2">
-        <label htmlFor="nationalID" className={labelStyles}>
-          National ID number
-        </label>
-
-        <input
+      <FormField label="National ID number" htmlFor="nationalID">
+        <FormInput
           defaultValue={nationalID}
           name="nationalID"
           id="nationalID"
           placeholder="Enter your ID number"
-          className={inputStyles}
+          className={editInput}
         />
-      </div>
+      </FormField>
 
       <div className="flex justify-end border-t border-pink pt-5">
         <SubmitButton pendingLabel="Updating...">Update Profile</SubmitButton>

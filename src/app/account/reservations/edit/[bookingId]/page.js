@@ -7,6 +7,9 @@ import {
 import { auth } from "../../../../../_lib/auth";
 import { redirect, notFound } from "next/navigation";
 import SubmitButton from "../../../../_components/SubmitButton";
+import FormField from "../../../../_components/FormField";
+import FormSelect from "../../../../_components/FormSelect";
+import { formInput } from "../../../../_styles/formStyles";
 
 async function Page({ params }) {
   const session = await auth();
@@ -46,17 +49,13 @@ async function Page({ params }) {
       >
         <input type="hidden" value={bookingId} name="bookingId" />
 
-        <div className="space-y-2">
-          <label htmlFor="numGuests" className="font-medium text-plum">
-            How many guests?
-          </label>
-
-          <select
+        <FormField label="How many guests?" htmlFor="numGuests">
+          <FormSelect
             name="numGuests"
             id="numGuests"
             defaultValue={numGuests}
             required
-            className="w-full rounded-md border border-pink bg-[#fdf8fa] px-4 py-3 text-plum shadow-sm outline-none transition placeholder:text-plum/40 focus:border-purple focus:ring-2 focus:ring-purple/15"
+            className={formInput}
           >
             <option value="">Select number of guests...</option>
 
@@ -65,19 +64,15 @@ async function Page({ params }) {
                 {x} {x === 1 ? "guest" : "guests"}
               </option>
             ))}
-          </select>
-        </div>
+          </FormSelect>
+        </FormField>
 
-        <div className="space-y-2">
-          <label htmlFor="experienceId" className="font-medium text-plum">
-            Choose an experience
-          </label>
-
-          <select
+        <FormField label="Choose your experience" htmlFor="experienceId">
+          <FormSelect
             name="experienceId"
             id="experienceId"
             defaultValue={experienceId ?? ""}
-            className="w-full rounded-md border border-pink bg-[#fdf8fa] px-4 py-3 text-plum shadow-sm outline-none transition focus:border-purple focus:ring-2 focus:ring-purple/15"
+            className={formInput}
           >
             <option value="">Select an experience...</option>
 
@@ -86,8 +81,8 @@ async function Page({ params }) {
                 {experience.title}
               </option>
             ))}
-          </select>
-        </div>
+          </FormSelect>
+        </FormField>
 
         <div className="flex justify-end border-t border-pink pt-5">
           <SubmitButton pendingLabel="Updating...">
