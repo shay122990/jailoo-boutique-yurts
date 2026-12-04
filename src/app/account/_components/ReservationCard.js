@@ -18,7 +18,7 @@ function ReservationCard({ booking, onDelete }) {
     totalPrice,
     numGuests,
     created_at,
-    yurts: { name, image },
+    yurts: { name, image, image_blur },
     experiences,
     isPaid,
     hasBreakfast,
@@ -36,6 +36,8 @@ function ReservationCard({ booking, onDelete }) {
           fill
           sizes="(max-width: 640px) 100vw, 128px"
           className="object-cover"
+          placeholder="blur"
+          blurDataURL={image_blur}
         />
       </div>
 

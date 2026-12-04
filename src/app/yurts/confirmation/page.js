@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "../../../_lib/auth";
 import { supabaseAdmin } from "../../../_lib/supabaseAdmin";
+import { ArrowRightIcon } from "@heroicons/react/24/solid";
 
 export default async function Page({ searchParams }) {
   const { session_id: sessionId } = await searchParams;
@@ -46,9 +47,10 @@ export default async function Page({ searchParams }) {
 
       <Link
         href="/account/reservations"
-        className="inline-block text-xl text-accent-500 underline"
+        className="group inline-flex items-center gap-2 font-medium text-lg text-teal transition-colors duration-200 hover:text-aqua"
       >
-        Manage your reservations &rarr;
+        Manage your reservations
+        <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
       </Link>
     </div>
   );

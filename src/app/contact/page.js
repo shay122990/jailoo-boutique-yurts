@@ -1,5 +1,6 @@
 import PageHero from "../_components/PageHero";
 import ContactSection from "./_components/ContactSection";
+import contact from "../../../public/contact.jpg";
 
 export const metadata = {
   title: "Contact | Jailoo",
@@ -11,7 +12,7 @@ export default function Contact() {
   return (
     <main>
       <PageHero
-        image="/contact.jpg"
+        image={contact}
         imageAlt="The peaceful mountain landscapes of Kyrgyzstan"
         eyebrow="We'd love to hear from you"
         title={

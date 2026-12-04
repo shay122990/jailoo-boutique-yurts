@@ -10,6 +10,8 @@ function PageHero({ image, imageAlt, eyebrow, title, description }) {
         priority
         sizes="100vw"
         className="object-cover"
+        loading="eager"
+        placeholder="blur"
       />
 
       <div className="absolute inset-0 bg-black/40" />

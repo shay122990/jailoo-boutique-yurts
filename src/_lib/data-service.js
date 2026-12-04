@@ -101,7 +101,8 @@ export async function getBookings(guestId) {
         *,
         yurts (
           name,
-          image
+          image,
+          image_blur
         ),
         experiences (
           id,

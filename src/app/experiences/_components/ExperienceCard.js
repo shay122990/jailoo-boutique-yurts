@@ -2,8 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default function ExperienceCard({ experience }) {
-  const { id, image, title, category, duration, description, price } =
-    experience;
+  const {
+    id,
+    image,
+    title,
+    category,
+    duration,
+    description,
+    price,
+    image_blur,
+  } = experience;
 
   return (
     <article key={id} className="group">
@@ -11,6 +19,8 @@ export default function ExperienceCard({ experience }) {
         <Image
           src={image}
           alt={title}
+          placeholder="blur"
+          blurDataURL={image_blur}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="object-cover transition-transform duration-700 group-hover:scale-105"

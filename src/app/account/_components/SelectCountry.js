@@ -1,4 +1,5 @@
 import { getCountries } from "../../../_lib/data-service";
+import FormSelect from "../../_components/FormSelect";
 
 async function SelectCountry({ defaultCountry, name, id, className }) {
   const countries = await getCountries();
@@ -9,7 +10,7 @@ async function SelectCountry({ defaultCountry, name, id, className }) {
     )?.flag ?? "";
 
   return (
-    <select
+    <FormSelect
       key={defaultCountry}
       name={name}
       id={id}
@@ -23,7 +24,7 @@ async function SelectCountry({ defaultCountry, name, id, className }) {
           {country.flag} {country.name}
         </option>
       ))}
-    </select>
+    </FormSelect>
   );
 }
 

@@ -1,6 +1,7 @@
 import PageHero from "../_components/PageHero.js";
 import AboutIntro from "./_components/AboutIntro.js";
 import AboutStory from "./_components/AboutStory.js";
+import about from "../../../public/about-hero.jpg";
 
 export const metadata = {
   title: "About | Jailoo",
@@ -12,7 +13,7 @@ export default function About() {
   return (
     <main>
       <PageHero
-        image="/about-hero.jpg"
+        image={about}
         imageAlt="A peaceful mountain landscape in Kyrgyzstan"
         eyebrow="Our story · Our roots · Our home"
         title={

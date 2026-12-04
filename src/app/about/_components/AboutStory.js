@@ -1,4 +1,5 @@
 import Image from "next/image";
+import landscape from "../../../../public/about/about-landscape.jpg";
 
 export default function AboutStory() {
   return (
@@ -6,11 +7,12 @@ export default function AboutStory() {
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 md:grid-cols-2 md:gap-16 md:px-10">
         <div className="relative aspect-4/5 overflow-hidden bg-[#e5e1d6]">
           <Image
-            src="/about/about-landscape.jpg"
+            src={landscape}
             alt="The vast open landscapes of the Kyrgyz mountains"
             fill
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover"
+            placeholder="blur"
           />
         </div>
 

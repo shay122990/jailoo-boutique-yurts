@@ -3,6 +3,7 @@ import ExperiencesGrid from "./_components/ExperiencesGrid";
 import ExperiencesCTA from "./_components/ExperiencesCTA";
 import { Suspense } from "react";
 import Spinner from "../_components/Spinner";
+import experiences from "../../../public/experiences-hero.jpg";
 
 export const metadata = {
   title: "Experiences | Jailoo",
@@ -17,7 +18,7 @@ export default async function Experiences() {
   return (
     <main className="flex flex-col gap-14">
       <PageHero
-        image="/experiences-hero.jpg"
+        image={experiences}
         imageAlt="Traditional Kyrgyz yurt surrounded by mountains"
         eyebrow="Discover the spirit of Kyrgyzstan"
         title={

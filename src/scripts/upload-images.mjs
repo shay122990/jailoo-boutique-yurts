@@ -1,6 +1,8 @@
+import "dotenv/config";
 import { supabase } from "../_lib/supabase.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { getPlaiceholder } from "plaiceholder";
 
 import { yurts } from "../data/yurts.js";
 import { experiences } from "../data/experiences.js";
@@ -48,6 +50,24 @@ async function uploadImages({
       continue;
     }
 
+    // Generate blurred placeholder
+    let blurDataURL;
+
+    try {
+      const { base64 } = await getPlaiceholder(buffer, {
+        size: 10,
+      });
+
+      blurDataURL = base64;
+    } catch (error) {
+      console.error(
+        `Placeholder generation failed for ${filename}:`,
+        error.message,
+      );
+      continue;
+    }
+
+    // Upload original image to Supabase
     const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(filename, buffer, {
@@ -62,9 +82,13 @@ async function uploadImages({
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(filename);
 
+    // Save image URL and placeholder in database
     const { data: updated, error: updateError } = await supabase
       .from(table)
-      .update({ image: data.publicUrl })
+      .update({
+        image: data.publicUrl,
+        image_blur: blurDataURL,
+      })
       .eq(matchColumn, item[matchColumn])
       .select(matchColumn);
 
@@ -113,19 +137,3 @@ main().catch((error) => {
   console.error("Upload process failed:", error);
   process.exitCode = 1;
 });
-
-// SQL editor add
-// CREATE POLICY "Allow reading Jailoo storage objects"
-// ON storage.objects
-// FOR SELECT
-// TO anon
-// USING (bucket_id IN ('yurts', 'experiences'));
-
-// CREATE POLICY "Allow updating Jailoo storage objects"
-// ON storage.objects
-// FOR UPDATE
-// TO anon
-// USING (bucket_id IN ('yurts', 'experiences'))
-// WITH CHECK (bucket_id IN ('yurts', 'experiences'));
-
-// RUN find src -iname '*supabase*' -o -path '*/data/yurts.js' -o -path '*/data/experiences.js'
