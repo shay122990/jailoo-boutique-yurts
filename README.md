@@ -2,11 +2,6 @@ https://jailoo-boutique-yurts.vercel.app/
 
 TODO
 
-6. if booking is paid and not in the past just show edit otherwise if booking is in the past, show delete
-7. create a separate component for reservation card info (paid, hasBreakfast, upcoming )
-8. error message ui fix and style button
-9. on yurtID page fix responsiveness on yurt info
-10. refacctor ReservationForm
 11. if user updates numGuests the price should reflect if they chose breakfast
     Guest changes
 12. Calculate the new breakfast total
@@ -28,6 +23,9 @@ TODO
     Only update the confirmed guest count and financial records once the relevant payment/refund operation succeeds.
 
 16. show more feedback when updating user profile
+
+17. update payment error or edit reservation, if payment is pending, so user can go through payment again and new status should be updated
+    cancel_url: `${baseUrl}/yurts/payment-failed?bookingId=${bookingId}`,
 
 CONNECT:
 for local listener : stripe listen --events checkout.session.completed --forward-to localhost:3000/api/webhook/stripe

@@ -42,7 +42,7 @@ function YurtIntro({ yurt }) {
       {/* Details and amenities */}
       <section
         id="details"
-        className="mx-auto grid max-w-7xl gap-12 border-b border-plum/15 px-6 py-16 md:grid-cols-[1.3fr_0.7fr] md:px-12 md:py-24"
+        className="mx-auto grid max-w-7xl grid-cols-1 gap-10 border-b border-plum/15 px-6 py-16 sm:gap-12 sm:px-12 sm:py-20 lg:grid-cols-[1.3fr_0.7fr] lg:gap-16 lg:py-24"
       >
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-teal">
