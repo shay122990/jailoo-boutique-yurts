@@ -170,21 +170,57 @@ export async function updateReservation(formData) {
       .single();
 
     if (adjustmentError) {
-      console.error("Adjustment creation error:", adjustmentError);
+      console.error(adjustmentError);
       throw new Error("Could not create payment adjustment");
     }
 
-    console.log("PENDING ADJUSTMENT:", adjustment);
+    //  Create Stripe Checkout Session
+    const checkoutSession = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: "Reservation adjustment – additional breakfast",
+            },
+            unit_amount: Math.round(difference * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        type: "reservation_adjustment",
+        adjustmentId: String(adjustment.id),
+        bookingId: String(bookingId),
+      },
+      payment_intent_data: {
+        metadata: {
+          type: "reservation_adjustment",
+          adjustmentId: String(adjustment.id),
+          bookingId: String(bookingId),
+        },
+      },
+      success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/adjustment-success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${bookingId}`,
+    });
+
+    // Save Stripe session ID
+    const { error: sessionUpdateError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .update({
+        stripeCheckoutSessionId: checkoutSession.id,
+      })
+      .eq("id", adjustment.id);
+
+    if (sessionUpdateError) {
+      console.error(sessionUpdateError);
+      throw new Error("Could not save Stripe checkout session");
+    }
+
+    //  Redirect customer to Stripe
+    redirect(checkoutSession.url);
   }
-  // console.log({
-  //   bookingId,
-  //   oldGuests: booking.numGuests,
-  //   newGuests: numGuests,
-  //   oldBreakfastCost,
-  //   newBreakfastCost,
-  //   difference,
-  //   experienceId,
-  // });
 }
 
 export async function createBooking(bookingData, formData) {
