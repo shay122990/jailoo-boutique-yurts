@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { auth, signIn, signOut } from "./auth";
 import { supabase } from "./supabase";
-import { getBookings, getYurtPrice } from "./data-service";
+import { getBooking, getBookings, getYurtPrice } from "./data-service";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { Resend } from "resend";
@@ -98,24 +98,93 @@ export async function updateReservation(formData) {
     throw new Error("You must be logged in");
   }
 
-  const { error } = await supabaseAdmin
-    .from("bookings")
-    .update({
-      numGuests,
-      experienceId,
-    })
-    .eq("id", bookingId)
-    .eq("guestId", session.user.guestId);
-
-  if (error) {
-    console.error("Booking update error:", error);
-    throw new Error("Booking could not be updated");
+  if (!Number.isInteger(bookingId) || bookingId < 1) {
+    throw new Error("Invalid booking ID");
   }
 
-  revalidatePath("/account/reservations");
-  revalidatePath(`/account/reservations/edit/${bookingId}`);
+  if (!Number.isInteger(numGuests) || numGuests < 1) {
+    throw new Error("Invalid guest count");
+  }
 
-  redirect("/account/reservations");
+  const booking = await getBooking(bookingId, session.user.guestId);
+
+  if (!booking) {
+    throw new Error("Reservation not found");
+  }
+
+  if (!booking.isPaid) {
+    throw new Error("Only paid reservations can be edited here");
+  }
+
+  const yurt = await getYurtPrice(booking.yurtId);
+
+  if (!yurt || numGuests > yurt.capacity) {
+    throw new Error("Invalid number of guests");
+  }
+
+  if (booking.hasBreakfast && booking.breakfastPrice == null) {
+    throw new Error("Breakfast price is missing from this reservation");
+  }
+
+  const oldBreakfastCost = booking.hasBreakfast
+    ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
+    : 0;
+
+  const newBreakfastCost = booking.hasBreakfast
+    ? Number(booking.breakfastPrice) * numGuests * booking.numNights
+    : 0;
+
+  const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
+
+  const { data: pendingAdjustment, error: pendingError } = await supabaseAdmin
+    .from("reservation_adjustments")
+    .select("id, status")
+    .eq("bookingId", bookingId)
+    .in("status", ["pending_payment", "pending_refund", "processing_refund"])
+    .maybeSingle();
+
+  if (pendingError) {
+    throw new Error("Could not check pending reservation adjustments");
+  }
+
+  if (pendingAdjustment) {
+    throw new Error(
+      "There is already a pending adjustment for this reservation",
+    );
+  }
+
+  if (difference > 0) {
+    const { data: adjustment, error: adjustmentError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .insert({
+        bookingId,
+        oldNumGuests: booking.numGuests,
+        newNumGuests: numGuests,
+        oldExperienceId: booking.experienceId,
+        newExperienceId: experienceId,
+        amount: difference,
+        type: "charge",
+        status: "pending_payment",
+      })
+      .select()
+      .single();
+
+    if (adjustmentError) {
+      console.error("Adjustment creation error:", adjustmentError);
+      throw new Error("Could not create payment adjustment");
+    }
+
+    console.log("PENDING ADJUSTMENT:", adjustment);
+  }
+  // console.log({
+  //   bookingId,
+  //   oldGuests: booking.numGuests,
+  //   newGuests: numGuests,
+  //   oldBreakfastCost,
+  //   newBreakfastCost,
+  //   difference,
+  //   experienceId,
+  // });
 }
 
 export async function createBooking(bookingData, formData) {
@@ -180,6 +249,7 @@ export async function createBooking(bookingData, formData) {
     isPaid: false,
     hasBreakfast,
     status: "unconfirmed",
+    breakfastPrice: Number(bookingData.breakfastPrice),
   };
 
   const { data: booking, error } = await supabaseAdmin
