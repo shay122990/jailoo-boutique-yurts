@@ -9,9 +9,7 @@ TODO
     For a decrease, refund the difference through Stripe.
 
 15. Update the booking
-
     Only update the confirmed guest count and financial records once the relevant payment/refund operation succeeds.
-    make sure its reflects on reservation card
 
 16. show more feedback when updating user profile
 

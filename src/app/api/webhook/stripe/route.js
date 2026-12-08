@@ -12,9 +12,9 @@ import { supabaseAdmin } from "../../../../_lib/supabaseAdmin";
 // Stripe event processing confirmation.
 // Webhook processing error handling and failed event recording.
 
-// handle verified stripe webhook events
 export async function POST(request) {
   console.log("STRIPE WEBHOOK ROUTE HIT");
+
   // verify stripe signature
   const body = await request.text();
   const signature = request.headers.get("stripe-signature");
@@ -112,9 +112,14 @@ export async function POST(request) {
           }
 
           // validate adjustment and checkout session
+          const sameCompletedPayment =
+            adjustment.status === "completed" &&
+            adjustment.stripePaymentIntentId === checkoutSession.payment_intent;
+
           if (
             String(adjustment.bookingId) !== String(bookingId) ||
-            adjustment.status !== "pending_payment" ||
+            (!sameCompletedPayment &&
+              adjustment.status !== "pending_payment") ||
             adjustment.stripeCheckoutSessionId !== checkoutSession.id
           ) {
             throw new Error("Adjustment or Checkout Session validation failed");
@@ -198,6 +203,167 @@ export async function POST(request) {
               );
             }
           }
+        }
+      }
+    }
+
+    // handle updated stripe refunds
+    if (event.type === "refund.created" || event.type === "refund.updated") {
+      const refund = event.data.object;
+
+      // ignore refunds that were not created by this reservation flow
+      if (refund.metadata?.type === "reservation_adjustment") {
+        const adjustmentId = refund.metadata.adjustmentId;
+        const bookingId = refund.metadata.bookingId;
+
+        if (!adjustmentId || !bookingId) {
+          throw new Error("Missing refund adjustment or booking ID");
+        }
+
+        // retrieve the matching adjustment
+        const { data: adjustment, error: adjustmentError } = await supabaseAdmin
+          .from("reservation_adjustments")
+          .select("*")
+          .eq("id", adjustmentId)
+          .maybeSingle();
+
+        if (adjustmentError) {
+          throw new Error(
+            `Refund adjustment lookup failed: ${adjustmentError.message}`,
+          );
+        }
+
+        if (!adjustment) {
+          throw new Error("Refund adjustment not found");
+        }
+
+        // retrieve the original booking payment
+        const { data: booking, error: bookingError } = await supabaseAdmin
+          .from("bookings")
+          .select("id, stripePaymentIntentId")
+          .eq("id", bookingId)
+          .maybeSingle();
+
+        if (bookingError) {
+          throw new Error(
+            `Refund booking lookup failed: ${bookingError.message}`,
+          );
+        }
+
+        if (!booking) {
+          throw new Error("Refund booking not found");
+        }
+
+        // validate refund, adjustment and original payment
+        if (
+          adjustment.type !== "refund" ||
+          String(adjustment.bookingId) !== String(bookingId) ||
+          String(refund.amount) !==
+            String(Math.round(Number(adjustment.amount) * 100)) ||
+          refund.payment_intent !== booking.stripePaymentIntentId
+        ) {
+          throw new Error("Refund validation failed");
+        }
+
+        if (
+          adjustment.stripeRefundId &&
+          adjustment.stripeRefundId !== refund.id
+        ) {
+          throw new Error("Stripe refund ID mismatch");
+        }
+
+        // handle a successful refund
+        if (refund.status === "succeeded") {
+          if (adjustment.status !== "completed") {
+            if (
+              !["pending_refund", "processing_refund"].includes(
+                adjustment.status,
+              )
+            ) {
+              throw new Error("Refund adjustment is not pending");
+            }
+
+            // save the refund ID before completing the booking update
+            const { error: refundUpdateError } = await supabaseAdmin
+              .from("reservation_adjustments")
+              .update({
+                stripeRefundId: refund.id,
+                status: "processing_refund",
+              })
+              .eq("id", adjustmentId)
+              .in("status", ["pending_refund", "processing_refund"]);
+
+            if (refundUpdateError) {
+              throw new Error(
+                `Could not update refund adjustment: ${refundUpdateError.message}`,
+              );
+            }
+          }
+
+          // atomically update booking and complete adjustment
+          const { error: completionError } = await supabaseAdmin.rpc(
+            "complete_reservation_refund",
+            {
+              p_adjustment_id: adjustmentId,
+              p_stripe_refund_id: refund.id,
+            },
+          );
+
+          if (completionError) {
+            throw new Error(
+              `Reservation refund completion failed: ${completionError.message}`,
+            );
+          }
+        }
+
+        // keep pending refunds in processing state
+        else if (refund.status === "pending") {
+          if (
+            !["pending_refund", "processing_refund"].includes(adjustment.status)
+          ) {
+            throw new Error("Refund adjustment is not pending");
+          }
+
+          const { error: pendingUpdateError } = await supabaseAdmin
+            .from("reservation_adjustments")
+            .update({
+              stripeRefundId: refund.id,
+              status: "processing_refund",
+            })
+            .eq("id", adjustmentId)
+            .in("status", ["pending_refund", "processing_refund"]);
+
+          if (pendingUpdateError) {
+            throw new Error(
+              `Could not update pending refund: ${pendingUpdateError.message}`,
+            );
+          }
+        }
+
+        // mark unsuccessful refunds as failed
+        else if (["failed", "canceled"].includes(refund.status)) {
+          if (
+            !["pending_refund", "processing_refund"].includes(adjustment.status)
+          ) {
+            throw new Error("Refund adjustment is not pending");
+          }
+
+          const { error: failedRefundError } = await supabaseAdmin
+            .from("reservation_adjustments")
+            .update({
+              stripeRefundId: refund.id,
+              status: "failed",
+            })
+            .eq("id", adjustmentId)
+            .in("status", ["pending_refund", "processing_refund"]);
+
+          if (failedRefundError) {
+            throw new Error(
+              `Could not mark refund as failed: ${failedRefundError.message}`,
+            );
+          }
+        } else {
+          throw new Error(`Unhandled Stripe refund status: ${refund.status}`);
         }
       }
     }
