@@ -2,15 +2,6 @@ https://jailoo-boutique-yurts.vercel.app/
 
 TODO
 
-13. Calculate the difference
-    - Decrease: initiate a refund.
-14. Confirm the financial adjustment
-
-    For a decrease, refund the difference through Stripe.
-
-15. Update the booking
-    Only update the confirmed guest count and financial records once the relevant payment/refund operation succeeds.
-
 16. show more feedback when updating user profile
 
 17. update payment error or edit reservation, if payment is pending, so user can go through payment again and new status should be updated

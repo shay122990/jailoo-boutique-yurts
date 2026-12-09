@@ -144,7 +144,7 @@ export async function updateReservation(formData) {
   // check for pending adjustments
   const { data: pendingAdjustment, error: pendingError } = await supabaseAdmin
     .from("reservation_adjustments")
-    .select("id, status")
+    .select("id, status, stripeCheckoutSessionId")
     .eq("bookingId", bookingId)
     .in("status", ["pending_payment", "pending_refund", "processing_refund"])
     .maybeSingle();
@@ -154,9 +154,47 @@ export async function updateReservation(formData) {
   }
 
   if (pendingAdjustment) {
-    throw new Error(
-      "There is already a pending adjustment for this reservation",
+    // refunds must finish before another edit
+    if (pendingAdjustment.status !== "pending_payment") {
+      throw new Error(
+        "A refund is still being processed. Please try again later.",
+      );
+    }
+
+    if (!pendingAdjustment.stripeCheckoutSessionId) {
+      throw new Error(
+        "Your previous payment attempt needs to be checked. Please contact support.",
+      );
+    }
+
+    // retrieve existing Stripe checkout session
+    const existingSession = await stripe.checkout.sessions.retrieve(
+      pendingAdjustment.stripeCheckoutSessionId,
     );
+
+    if (existingSession.status === "open") {
+      redirect(existingSession.url);
+    }
+
+    if (existingSession.status === "expired") {
+      const { error } = await supabaseAdmin
+        .from("reservation_adjustments")
+        .update({ status: "failed" })
+        .eq("id", pendingAdjustment.id)
+        .eq("status", "pending_payment");
+
+      if (error) {
+        throw new Error("Could not reset the previous payment attempt");
+      }
+    }
+
+    if (existingSession.status === "complete") {
+      throw new Error(
+        existingSession.payment_status === "paid"
+          ? "Your payment was received. Your reservation is being updated."
+          : "Your payment is being processed. Please try again later.",
+      );
+    }
   }
 
   // create additional payment
@@ -301,6 +339,24 @@ export async function updateReservation(formData) {
       throw new Error("Could not process reservation refund");
     }
   }
+
+  // update reservation without price difference
+  else {
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({
+        numGuests,
+        experienceId,
+      })
+      .eq("id", bookingId);
+
+    if (error) {
+      throw new Error("Could not update reservation");
+    }
+  }
+
+  revalidatePath("/account/reservations");
+  revalidatePath(`/account/reservations/edit/${bookingId}`);
 }
 
 export async function createBooking(bookingData, formData) {

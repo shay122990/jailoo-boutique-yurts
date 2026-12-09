@@ -22,7 +22,7 @@ async function Page({ params }) {
 
   if (!booking) notFound();
 
-  const { yurtId, numGuests, experienceId } = booking;
+  const { yurtId, numGuests, experienceId, hasBreakfast } = booking;
 
   const { capacity } = await getYurtById(yurtId);
   const experiences = await getExperiences();
@@ -50,7 +50,12 @@ async function Page({ params }) {
         <input type="hidden" value={bookingId} name="bookingId" />
 
         <FormField label="How many guests?" htmlFor="numGuests">
+          <span className="text-purple">
+            Changing the number of guests will update the total price if
+            breakfast was selected.
+          </span>
           <FormSelect
+            key={numGuests}
             name="numGuests"
             id="numGuests"
             defaultValue={numGuests}
@@ -68,7 +73,12 @@ async function Page({ params }) {
         </FormField>
 
         <FormField label="Choose your experience" htmlFor="experienceId">
+          <span className="text-purple">
+            Selecting an experience won&apos;t affect your booking price.
+            Additional experiences can be booked and paid for at check-in.
+          </span>
           <FormSelect
+            key={experienceId}
             name="experienceId"
             id="experienceId"
             defaultValue={experienceId ?? ""}
@@ -85,7 +95,9 @@ async function Page({ params }) {
         </FormField>
 
         <div className="flex justify-end border-t border-pink pt-5">
-          <SubmitButton pendingLabel="Updating...">
+          <SubmitButton
+            pendingLabel={hasBreakfast ? "Redirecting..." : "Updating..."}
+          >
             Update Reservation
           </SubmitButton>
         </div>
