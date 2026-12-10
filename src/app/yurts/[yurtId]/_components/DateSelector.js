@@ -4,7 +4,6 @@ import {
   differenceInDays,
   isPast,
   isSameDay,
-  isWithinInterval,
   isAfter,
   isBefore,
 } from "date-fns";
@@ -101,14 +100,23 @@ function DateSelector({ settings, yurt, bookedDates, breakfastPrice }) {
           selected={displayRange}
           disabled={(curDate) => {
             if (isPast(curDate)) return true;
+
             const isBooked = bookedDates.some((date) =>
               isSameDay(date, curDate),
             );
-            // No check-in date selected yet: disable all booked dates.
+
             if (!range.from) return isBooked;
-            // Once check-in is selected, allow a booked date as checkout.
-            // The overlap validation prevents selecting dates beyond it.
-            return isBooked && !isAfter(curDate, range.from);
+
+            // Find the first booked date after the selected check-in.
+            const nextBookedDate = bookedDates
+              .filter((date) => isAfter(date, range.from))
+              .sort((a, b) => a.getTime() - b.getTime())[0];
+
+            // Allow only that date as a checkout date.
+            const isCheckoutBoundary =
+              nextBookedDate && isSameDay(curDate, nextBookedDate);
+
+            return isBooked && !isCheckoutBoundary;
           }}
         />
       </div>
