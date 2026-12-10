@@ -122,28 +122,41 @@ export async function getBookings(guestId) {
 }
 
 export async function getBookedDatesByYurtId(yurtId) {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
+  const today = new Date().toISOString().split("T")[0];
+  const now = Date.now();
 
   const { data, error } = await supabaseAdmin
     .from("bookings")
-    .select("startDate, endDate")
+    .select("startDate, endDate, status, holdExpiresAt")
     .eq("yurtId", yurtId)
-    .gte("endDate", today.toISOString().split("T")[0]);
+    .gte("endDate", today)
+    .in("status", ["confirmed", "unconfirmed"]);
 
   if (error) {
     console.error("Error fetching booked dates:", error);
     throw new Error("Bookings could not get loaded");
   }
 
-  return data
+  // Keep confirmed bookings and unexpired temporary holds.
+  const activeBookings = data.filter((booking) => {
+    if (booking.status === "confirmed") return true;
+
+    return (
+      booking.holdExpiresAt && new Date(booking.holdExpiresAt).getTime() > now
+    );
+  });
+
+  // Generate booked dates, excluding checkout dates.
+  const bookedDates = activeBookings
     .map((booking) =>
       eachDayOfInterval({
-        start: new Date(booking.startDate),
-        end: new Date(booking.endDate),
-      }),
+        start: new Date(`${booking.startDate.slice(0, 10)}T00:00:00`),
+        end: new Date(`${booking.endDate.slice(0, 10)}T00:00:00`),
+      }).slice(0, -1),
     )
     .flat();
+
+  return bookedDates;
 }
 
 export async function getYurtSettings() {

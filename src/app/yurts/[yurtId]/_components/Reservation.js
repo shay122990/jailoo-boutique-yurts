@@ -10,6 +10,7 @@ import DateSelector from "./DateSelector";
 import ReservationForm from "./ReservationForm";
 import LoginMessage from "../../../_components/LoginMessage";
 import { auth } from "../../../../_lib/auth";
+import ReservationAvailabilityRefresh from "./ReservationAvailabilityRefresh";
 
 async function Reservation({ yurt }) {
   const [settings, bookedDates, experiences] = await Promise.all([
@@ -22,6 +23,8 @@ async function Reservation({ yurt }) {
 
   return (
     <section id="reservation" className="bg-pink/20 px-5 py-16 sm:px-8 ">
+      <ReservationAvailabilityRefresh />
+
       <div className="mx-auto max-w-7xl">
         {/* Section heading */}
         <div className="mb-12 text-center">

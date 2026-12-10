@@ -366,6 +366,213 @@ export async function updateReservation(formData) {
 
 // ----------------------- CREATE BOOKING ----------
 /////////////////////////////////////////////////////
+// validate booking form
+function validateBookingForm(formData, yurt) {
+  const breakfastValue = formData.get("hasBreakfast");
+  const numGuests = Number(formData.get("numGuests"));
+
+  if (!["true", "false"].includes(breakfastValue)) {
+    throw new Error("Invalid breakfast selection");
+  }
+
+  if (!Number.isInteger(numGuests) || numGuests < 1) {
+    throw new Error("Invalid number of guests");
+  }
+
+  if (numGuests > yurt.capacity) {
+    throw new Error("Guest count exceeds yurt capacity");
+  }
+
+  const experienceValue = formData.get("experienceId");
+  const experienceId = experienceValue ? Number(experienceValue) : null;
+
+  if (
+    experienceId !== null &&
+    (!Number.isInteger(experienceId) || experienceId < 1)
+  ) {
+    throw new Error("Invalid experience selection");
+  }
+
+  const observations = formData.get("observations");
+
+  return {
+    hasBreakfast: breakfastValue === "true",
+    numGuests,
+    experienceId,
+    observations:
+      typeof observations === "string" ? observations.slice(0, 1000) : "",
+  };
+}
+
+// validate booking dates
+function validateBookingDates(startDate, endDate) {
+  console.log("BOOKING DATE DEBUG:", {
+    startDate,
+    endDate,
+    startDateType: typeof startDate,
+    endDateType: typeof endDate,
+  });
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+
+  if (
+    !startDate ||
+    !endDate ||
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    start.toISOString().slice(0, 10) !== startDate ||
+    end.toISOString().slice(0, 10) !== endDate ||
+    end <= start
+  ) {
+    throw new Error("Invalid booking dates");
+  }
+
+  const numNights = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+
+  return { startDate, endDate, numNights };
+}
+
+// calculate booking price
+function calculateBookingPrice(
+  yurt,
+  breakfastPrice,
+  hasBreakfast,
+  numGuests,
+  numNights,
+) {
+  const regularPrice = Number(yurt.price);
+  const discount = Number(yurt.discount) || 0;
+
+  if (
+    !Number.isFinite(regularPrice) ||
+    regularPrice < 0 ||
+    !Number.isFinite(discount) ||
+    discount < 0 ||
+    discount > 100
+  ) {
+    throw new Error("Invalid yurt pricing");
+  }
+
+  const discountedPrice = regularPrice * (1 - discount / 100);
+  const yurtPrice = discountedPrice * numNights;
+
+  const breakfastCost = hasBreakfast
+    ? breakfastPrice * numGuests * numNights
+    : 0;
+
+  return {
+    yurtPrice,
+    totalPrice: yurtPrice + breakfastCost,
+  };
+}
+
+// create booking record
+async function createBookingRecord(bookingData) {
+  const { data, error } = await supabaseAdmin
+    .from("bookings")
+    .insert([bookingData])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Booking creation error:", error);
+    throw new Error("Booking could not be created");
+  }
+
+  return data;
+}
+
+// create stripe checkout session
+async function createStripeCheckoutSession(booking, totalPrice, holdExpiresAt) {
+  return stripe.checkout.sessions.create({
+    mode: "payment",
+    expires_at: Math.floor(holdExpiresAt.getTime() / 1000),
+    line_items: [
+      {
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: "Jailoo Yurt Reservation",
+          },
+          unit_amount: Math.round(totalPrice * 100),
+        },
+        quantity: 1,
+      },
+    ],
+    metadata: {
+      bookingId: String(booking.id),
+    },
+    payment_intent_data: {
+      metadata: {
+        bookingId: String(booking.id),
+      },
+    },
+    success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/yurts/confirmation?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${booking.id}`,
+  });
+}
+
+// save stripe session id
+async function saveStripeSessionId(bookingId, stripeSessionId) {
+  const { error } = await supabaseAdmin
+    .from("bookings")
+    .update({ stripeSessionId })
+    .eq("id", bookingId);
+
+  if (error) {
+    console.error("Stripe session update error:", error);
+    throw new Error("Could not update booking with Stripe session");
+  }
+}
+
+// check booking availability
+async function checkBookingAvailability(yurtId, startDate, endDate) {
+  const { data: overlappingBookings, error } = await supabaseAdmin
+    .from("bookings")
+    .select("id, status, holdExpiresAt")
+    .eq("yurtId", yurtId)
+    .lt("startDate", endDate)
+    .gt("endDate", startDate)
+    .in("status", ["unconfirmed", "confirmed"]);
+
+  if (error) {
+    console.error("Availability check error:", error);
+    throw new Error("Could not check booking availability");
+  }
+
+  for (const booking of overlappingBookings) {
+    // confirmed bookings are unavailable
+    if (booking.status === "confirmed") {
+      throw new Error(
+        "These dates are no longer available. Please choose different dates.",
+      );
+    }
+
+    // check whether temporary hold has expired
+    const holdExpired =
+      !booking.holdExpiresAt ||
+      new Date(booking.holdExpiresAt).getTime() <= Date.now();
+
+    if (holdExpired) {
+      const { error: expireError } = await supabaseAdmin
+        .from("bookings")
+        .update({ status: "expired" })
+        .eq("id", booking.id)
+        .eq("status", "unconfirmed");
+
+      if (expireError) {
+        throw new Error("Could not release expired booking dates");
+      }
+
+      continue;
+    }
+
+    // active temporary holds block availability
+    throw new Error(
+      "These dates are temporarily unavailable. Please try again later.",
+    );
+  }
+}
 
 export async function createBooking(bookingData, formData) {
   // authenticate user
@@ -389,123 +596,30 @@ export async function createBooking(bookingData, formData) {
     throw new Error("Invalid breakfast price");
   }
 
-  // validate form data
-  const breakfastValue = formData.get("hasBreakfast");
-  const numGuests = Number(formData.get("numGuests"));
-
-  if (!["true", "false"].includes(breakfastValue)) {
-    throw new Error("Invalid breakfast selection");
-  }
-
-  const hasBreakfast = breakfastValue === "true";
-
-  if (!Number.isInteger(numGuests) || numGuests < 1) {
-    throw new Error("Invalid number of guests");
-  }
-
-  if (numGuests > yurt.capacity) {
-    throw new Error("Guest count exceeds yurt capacity");
-  }
+  // validate booking form
+  const { hasBreakfast, numGuests, experienceId, observations } =
+    validateBookingForm(formData, yurt);
 
   // validate booking dates
-  const startDate = bookingData.startDate;
-  const endDate = bookingData.endDate;
-
-  const start = new Date(`${startDate}T00:00:00Z`);
-  const end = new Date(`${endDate}T00:00:00Z`);
-
-  if (
-    !startDate ||
-    !endDate ||
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime()) ||
-    start.toISOString().slice(0, 10) !== startDate ||
-    end.toISOString().slice(0, 10) !== endDate ||
-    end <= start
-  ) {
-    throw new Error("Invalid booking dates");
-  }
-
-  const numNights = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+  const { startDate, endDate, numNights } = validateBookingDates(
+    bookingData.startDate,
+    bookingData.endDate,
+  );
 
   // check booking availability
-  const { data: overlappingBookings, error: availabilityError } =
-    await supabaseAdmin
-      .from("bookings")
-      .select("id, status, stripeSessionId")
-      .eq("yurtId", bookingData.yurtId)
-      .lt("startDate", endDate)
-      .gt("endDate", startDate)
-      .in("status", ["unconfirmed", "confirmed"]);
-
-  if (availabilityError) {
-    console.error("Availability check error:", availabilityError);
-    throw new Error("Could not check booking availability");
-  }
-
-  for (const existingBooking of overlappingBookings) {
-    // confirmed bookings are unavailable
-    if (existingBooking.status === "confirmed") {
-      throw new Error(
-        "These dates are no longer available. Please choose different dates.",
-      );
-    }
-
-    // check pending stripe checkout sessions
-    if (!existingBooking.stripeSessionId) {
-      throw new Error(
-        "These dates are temporarily unavailable. Please try again later.",
-      );
-    }
-
-    const existingSession = await stripe.checkout.sessions.retrieve(
-      existingBooking.stripeSessionId,
-    );
-
-    // release dates if checkout has expired
-    if (existingSession.status === "expired") {
-      const { error: expireError } = await supabaseAdmin
-        .from("bookings")
-        .update({ status: "expired" })
-        .eq("id", existingBooking.id)
-        .eq("status", "unconfirmed");
-
-      if (expireError) {
-        throw new Error("Could not release expired booking dates");
-      }
-
-      continue;
-    }
-
-    // active or completed checkout sessions block availability
-    throw new Error(
-      "These dates are no longer available. Please choose different dates.",
-    );
-  }
+  await checkBookingAvailability(bookingData.yurtId, startDate, endDate);
 
   // calculate booking price
-  const regularPrice = Number(yurt.price);
-  const discount = Number(yurt.discount) || 0;
+  const { yurtPrice, totalPrice } = calculateBookingPrice(
+    yurt,
+    breakfastPrice,
+    hasBreakfast,
+    numGuests,
+    numNights,
+  );
 
-  if (
-    !Number.isFinite(regularPrice) ||
-    regularPrice < 0 ||
-    !Number.isFinite(discount) ||
-    discount < 0 ||
-    discount > 100
-  ) {
-    throw new Error("Invalid yurt pricing");
-  }
-
-  const discountedPrice = regularPrice * (1 - discount / 100);
-
-  const yurtPrice = discountedPrice * numNights;
-
-  const breakfastCost = hasBreakfast
-    ? breakfastPrice * numGuests * numNights
-    : 0;
-
-  const totalPrice = yurtPrice + breakfastCost;
+  // set temporary booking hold (31 minutes)
+  const holdExpiresAt = new Date(Date.now() + 31 * 60 * 1000);
 
   // prepare booking data
   const newBooking = {
@@ -515,69 +629,29 @@ export async function createBooking(bookingData, formData) {
     yurtId: bookingData.yurtId,
     guestId: session.user.guestId,
     numGuests,
-    experienceId: formData.get("experienceId")
-      ? Number(formData.get("experienceId"))
-      : null,
-    observations: (formData.get("observations") || "").slice(0, 1000),
+    experienceId,
+    observations,
     yurtPrice,
     totalPrice,
     isPaid: false,
     hasBreakfast,
     status: "unconfirmed",
     breakfastPrice,
+    holdExpiresAt: holdExpiresAt.toISOString(),
   };
 
   // create pending booking in supabase
-  const { data: booking, error } = await supabaseAdmin
-    .from("bookings")
-    .insert([newBooking])
-    .select()
-    .single();
-
-  if (error) {
-    console.error("Booking creation error:", error);
-    throw new Error("Booking could not be created");
-  }
+  const booking = await createBookingRecord(newBooking);
 
   // create stripe checkout session
-  const checkoutSession = await stripe.checkout.sessions.create({
-    mode: "payment",
-    line_items: [
-      {
-        price_data: {
-          currency: "usd",
-          product_data: {
-            name: "Jailoo Yurt Reservation",
-          },
-          unit_amount: Math.round(totalPrice * 100),
-        },
-        quantity: 1,
-      },
-    ],
-    metadata: {
-      bookingId: String(booking.id),
-    },
-    payment_intent_data: {
-      metadata: {
-        bookingId: String(booking.id),
-      },
-    },
-    // redirect on success or error
-    success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/yurts/confirmation?session_id={CHECKOUT_SESSION_ID}`,
-    // cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/yurts/payment-failed`,
-    cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${booking.id}`,
-  });
+  const checkoutSession = await createStripeCheckoutSession(
+    booking,
+    totalPrice,
+    holdExpiresAt,
+  );
 
   // save stripe session id to supabase
-  const { error: updateError } = await supabaseAdmin
-    .from("bookings")
-    .update({ stripeSessionId: checkoutSession.id })
-    .eq("id", booking.id);
-
-  if (updateError) {
-    console.error("Stripe session update error:", updateError);
-    throw new Error("Could not update booking with Stripe session");
-  }
+  await saveStripeSessionId(booking.id, checkoutSession.id);
 
   // revalidate yurt page
   revalidatePath(`/yurts/${bookingData.yurtId}`);

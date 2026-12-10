@@ -1,31 +1,12 @@
 https://jailoo-boutique-yurts.vercel.app/
 
 TODO
+!!! user exists payment flow
+add ui for confirm and proceed with payment flow
 
-1. user can click on continue payment, if they did not go through stipe flow
-2. 30 min grace period for unconfirmed booking, dates are blocked off for other user.
-3. if dated are still available renew and hold dates, otherwise gudie to select new dates
-
-4. Update createBooking()
-
-- Create the booking as unconfirmed.
-- Add a 30-minute holdExpiresAt.
-- Store the Stripe Checkout Session ID.
-- Set the cancel_url to return the customer to their existing booking.
-
-2. Implement resumeBookingPayment()
-
-- Verify the customer owns the booking.
-- Check whether it's already paid.
-- Check whether the existing Stripe session is still open.
-- Reuse it or create a new session if appropriate.
-- Never create a duplicate booking.
-
-3. Add the Continue Payment button to the account reservations page.
-
-4. Update the Stripe webhook to handle successful payments safely.
-
-5. Update availability checks to respect the 30-minute hold.
+1. create auth user check function to use in different actions
+2. checkout and check-in can happen on the same day.
+3. fix date select, before another is grayed out
 
 ## resume action must never insert another booking
 

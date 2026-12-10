@@ -22,11 +22,22 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
   } = useReservation();
   const { capacity, price, discount, id } = yurt;
 
-  const startDate = range.from;
-  const endDate = range.to;
+  // format dates using local calendar values
+  const formatDate = (date) => {
+    if (!date) return null;
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  };
+
+  const startDate = formatDate(range.from);
+  const endDate = formatDate(range.to);
 
   const numNights =
-    startDate && endDate ? differenceInDays(endDate, startDate) : 0;
+    range.from && range.to ? differenceInDays(range.to, range.from) : 0;
 
   const regularPrice = Number(price) || 0;
   const discountPercentage = Number(discount) || 0;
@@ -88,8 +99,12 @@ function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
       {/* Form */}
       <form
         action={async (formData) => {
-          await createBookingWithData(formData);
-          resetReservation();
+          try {
+            await createBookingWithData(formData);
+          } catch (error) {
+            resetReservation();
+            throw error;
+          }
         }}
         className="flex flex-1 flex-col gap-7 p-8 sm:p-10"
       >

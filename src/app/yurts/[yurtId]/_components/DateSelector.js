@@ -5,6 +5,8 @@ import {
   isPast,
   isSameDay,
   isWithinInterval,
+  isAfter,
+  isBefore,
 } from "date-fns";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
@@ -12,13 +14,16 @@ import { useReservation } from "../../../../_context/ReservationContext";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 
 function isAlreadyBooked(range, datesArr) {
-  return (
-    range.from &&
-    range.to &&
-    datesArr.some((date) =>
-      isWithinInterval(date, { start: range.from, end: range.to }),
-    )
-  );
+  if (!range.from || !range.to) return false;
+
+  return datesArr.some((date) => {
+    const isOnOrAfterStart =
+      isSameDay(date, range.from) || isAfter(date, range.from);
+
+    const isBeforeEnd = isBefore(date, range.to);
+
+    return isOnOrAfterStart && isBeforeEnd;
+  });
 }
 
 function DateSelector({ settings, yurt, bookedDates, breakfastPrice }) {
@@ -94,10 +99,17 @@ function DateSelector({ settings, yurt, bookedDates, breakfastPrice }) {
           hideNavigation
           onSelect={setRange}
           selected={displayRange}
-          disabled={(curDate) =>
-            isPast(curDate) ||
-            bookedDates.some((date) => isSameDay(date, curDate))
-          }
+          disabled={(curDate) => {
+            if (isPast(curDate)) return true;
+            const isBooked = bookedDates.some((date) =>
+              isSameDay(date, curDate),
+            );
+            // No check-in date selected yet: disable all booked dates.
+            if (!range.from) return isBooked;
+            // Once check-in is selected, allow a booked date as checkout.
+            // The overlap validation prevents selecting dates beyond it.
+            return isBooked && !isAfter(curDate, range.from);
+          }}
         />
       </div>
 
