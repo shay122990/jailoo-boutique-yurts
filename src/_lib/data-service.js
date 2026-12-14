@@ -80,7 +80,17 @@ export async function getGuest(email) {
 export async function getBooking(id, guestId) {
   const { data, error } = await supabaseAdmin
     .from("bookings")
-    .select("*")
+    .select(
+      `
+      *,
+      yurts (
+        name, slug
+      ),
+      experiences (
+        title
+      )
+    `,
+    )
     .eq("id", id)
     .eq("guestId", guestId)
     .maybeSingle();
