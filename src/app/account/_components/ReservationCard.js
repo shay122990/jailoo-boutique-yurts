@@ -1,4 +1,4 @@
-import { PencilSquareIcon } from "@heroicons/react/24/solid";
+import { PencilSquareIcon, EyeIcon } from "@heroicons/react/24/solid";
 import { format, formatDistance, isPast, isToday, parseISO } from "date-fns";
 import DeleteReservation from "./DeleteReservation";
 import Image from "next/image";
@@ -30,7 +30,7 @@ function ReservationCard({ booking, onDelete }) {
     isPast(new Date(startDate)) && !isToday(new Date(startDate));
 
   return (
-    <li className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-pink bg-white sm:flex-row">
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-peach bg-white sm:flex-row">
       <div className="relative h-44 w-full shrink-0 sm:h-auto sm:min-h-32 sm:w-32">
         <Image
           src={image}
@@ -83,7 +83,15 @@ function ReservationCard({ booking, onDelete }) {
         />
       </div>
 
-      <div className="flex shrink-0 flex-row border-t border-pink sm:w-24 sm:flex-col sm:border-l sm:border-t-0">
+      <div className="flex shrink-0 flex-row border-t border-peach sm:w-24 sm:flex-col sm:border-l sm:border-t-0">
+        <Link
+          href={`/account/reservations/${id}`}
+          className="group flex flex-1 items-center justify-center gap-2 border-r border-peach px-3 py-3 text-xs font-bold uppercase text-plum/70 transition-colors hover:bg-pink hover:text-plum sm:border-r-0 sm:border-b sm:px-2"
+        >
+          <EyeIcon className="h-5 w-5 shrink-0 text-purple" />
+          <span>View</span>
+        </Link>
+
         {!pastBooking ? (
           <Link
             href={`/account/reservations/edit/${id}`}
@@ -93,7 +101,7 @@ function ReservationCard({ booking, onDelete }) {
             <span>Edit</span>
           </Link>
         ) : (
-          <div className="group flex flex-1 items-center justify-center gap-2 border-r border-pink px-3 py-3 text-xs font-bold uppercase text-plum/70 transition-colors hover:bg-pink hover:text-plum sm:border-r-0 sm:border-b sm:px-2">
+          <div className="flex flex-1 items-center justify-center px-3 py-3">
             <DeleteReservation bookingId={id} onDelete={onDelete} />
           </div>
         )}

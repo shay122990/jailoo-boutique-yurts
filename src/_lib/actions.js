@@ -643,21 +643,11 @@ export async function createBooking(bookingData, formData) {
   // create pending booking in supabase
   const booking = await createBookingRecord(newBooking);
 
-  // create stripe checkout session
-  const checkoutSession = await createStripeCheckoutSession(
-    booking,
-    totalPrice,
-    holdExpiresAt,
-  );
-
-  // save stripe session id to supabase
-  await saveStripeSessionId(booking.id, checkoutSession.id);
-
   // revalidate yurt page
   revalidatePath(`/yurts/${bookingData.yurtId}`);
 
-  // redirect user to stripe
-  redirect(checkoutSession.url);
+  // redirect to pending reservation page
+  redirect(`/account/reservations/${booking.id}`);
 }
 
 // ------------------------ CONTACT FORM QUERY
