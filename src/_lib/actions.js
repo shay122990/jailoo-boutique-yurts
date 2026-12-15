@@ -508,7 +508,7 @@ async function createStripeCheckoutSession(booking, totalPrice, holdExpiresAt) {
       },
     },
     success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/yurts/confirmation?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${booking.id}`,
+    cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/${booking.id}`,
   });
 }
 
@@ -523,6 +523,38 @@ async function saveStripeSessionId(bookingId, stripeSessionId) {
     console.error("Stripe session update error:", error);
     throw new Error("Could not update booking with Stripe session");
   }
+}
+
+export async function continueBookingPayment(bookingId) {
+  // authenticate customer
+  const session = await auth();
+
+  if (!session?.user?.guestId) {
+    throw new Error("You must be logged in");
+  }
+
+  // validate booking ID
+  if (!Number.isInteger(Number(bookingId)) || Number(bookingId) < 1) {
+    throw new Error("Invalid booking ID");
+  }
+
+  // retrieve booking and verify ownership
+  const booking = await getBooking(Number(bookingId), session.user.guestId);
+
+  if (!booking) {
+    throw new Error("Reservation not found");
+  }
+
+  // check payment and booking status
+  if (booking.isPaid || booking.status === "confirmed") {
+    throw new Error("This reservation has already been paid");
+  }
+
+  if (booking.status !== "unconfirmed") {
+    throw new Error("This reservation is no longer active");
+  }
+
+  // more checks will follow here
 }
 
 // check booking availability
