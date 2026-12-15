@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { auth, signIn, signOut } from "./auth";
+import { signIn, signOut } from "./auth";
 import { supabase } from "./supabase";
 import {
   getBooking,
@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { Resend } from "resend";
 import stripe from "./stripe";
+import { requireGuest } from "./requireGuest";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -24,16 +25,10 @@ export async function signOutAction() {
 }
 
 export async function updateGuestProfile(formData) {
-  const session = await auth();
-
-  if (!session) throw new Error("You must be logged in");
+  const guestId = await requireGuest();
 
   const nationalID = formData.get("nationalID");
   const nationalityValue = formData.get("nationality");
-
-  if (!session.user.guestId) {
-    throw new Error("Guest ID is missing from session");
-  }
 
   const nationalIDRegex = /^[a-zA-Z0-9]{6,12}$/;
 
@@ -56,7 +51,7 @@ export async function updateGuestProfile(formData) {
   const { error } = await supabase
     .from("guests")
     .update(updateData)
-    .eq("id", session.user.guestId)
+    .eq("id", guestId)
     .select();
 
   if (error) {
@@ -68,10 +63,9 @@ export async function updateGuestProfile(formData) {
 }
 
 export async function deleteReservation(bookingId) {
-  const session = await auth();
-  if (!session) throw new Error("You must be logged in");
+  const guestId = await requireGuest();
 
-  const guestBookings = await getBookings(session.user.guestId);
+  const guestBookings = await getBookings(guestId);
 
   const guestBookingIds = guestBookings.map((booking) => booking.id);
 
@@ -98,11 +92,7 @@ export async function updateReservation(formData) {
   const experienceId = rawExperienceId ? Number(rawExperienceId) : null;
 
   // authenticate user
-  const session = await auth();
-
-  if (!session?.user?.guestId) {
-    throw new Error("You must be logged in");
-  }
+  const guestId = await requireGuest();
 
   // validate form data
   if (!Number.isInteger(bookingId) || bookingId < 1) {
@@ -114,7 +104,7 @@ export async function updateReservation(formData) {
   }
 
   // retrieve booking
-  const booking = await getBooking(bookingId, session.user.guestId);
+  const booking = await getBooking(bookingId, guestId);
 
   if (!booking) {
     throw new Error("Reservation not found");
@@ -527,11 +517,7 @@ async function saveStripeSessionId(bookingId, stripeSessionId) {
 
 export async function continueBookingPayment(bookingId) {
   // authenticate customer
-  const session = await auth();
-
-  if (!session?.user?.guestId) {
-    throw new Error("You must be logged in");
-  }
+  const guestId = await requireGuest();
 
   // validate booking ID
   if (!Number.isInteger(Number(bookingId)) || Number(bookingId) < 1) {
@@ -539,7 +525,7 @@ export async function continueBookingPayment(bookingId) {
   }
 
   // retrieve booking and verify ownership
-  const booking = await getBooking(Number(bookingId), session.user.guestId);
+  const booking = await getBooking(Number(bookingId), guestId);
 
   if (!booking) {
     throw new Error("Reservation not found");
@@ -608,11 +594,7 @@ async function checkBookingAvailability(yurtId, startDate, endDate) {
 
 export async function createBooking(bookingData, formData) {
   // authenticate user
-  const session = await auth();
-
-  if (!session?.user?.guestId) {
-    throw new Error("You must be logged in");
-  }
+  const guestId = await requireGuest();
 
   // retrieve yurt and settings
   const yurt = await getYurtPrice(bookingData.yurtId);
@@ -659,7 +641,7 @@ export async function createBooking(bookingData, formData) {
     endDate,
     numNights,
     yurtId: bookingData.yurtId,
-    guestId: session.user.guestId,
+    guestId,
     numGuests,
     experienceId,
     observations,

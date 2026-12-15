@@ -4,7 +4,7 @@ TODO
 !!! user exists payment flow
 add ui for confirm and proceed with payment flow
 
-1. create auth user check function to use in different actions
+1. create ui indication of successful refund
 
 ## resume action must never insert another booking
 
