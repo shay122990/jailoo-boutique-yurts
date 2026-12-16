@@ -29,6 +29,8 @@ function ReservationCard({ booking, onDelete }) {
   const pastBooking =
     isPast(new Date(startDate)) && !isToday(new Date(startDate));
 
+  const isExpired = status === "expired";
+
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-peach bg-white sm:flex-row">
       <div className="relative h-44 w-full shrink-0 sm:h-auto sm:min-h-32 sm:w-32">
@@ -79,6 +81,7 @@ function ReservationCard({ booking, onDelete }) {
           isPaid={isPaid}
           hasBreakfast={hasBreakfast}
           pastBooking={pastBooking}
+          isExpired={isExpired}
           status={status}
         />
       </div>
@@ -92,7 +95,7 @@ function ReservationCard({ booking, onDelete }) {
           <span>View</span>
         </Link>
 
-        {!pastBooking ? (
+        {!pastBooking && !isExpired ? (
           <Link
             href={`/account/reservations/edit/${id}`}
             className="group flex flex-1 items-center justify-center gap-2 border-r border-pink px-3 py-3 text-xs font-bold uppercase text-plum/70 transition-colors hover:bg-pink hover:text-plum sm:border-r-0 sm:border-b sm:px-2"
@@ -101,7 +104,7 @@ function ReservationCard({ booking, onDelete }) {
             <span>Edit</span>
           </Link>
         ) : (
-          <div className="flex flex-1 items-center justify-center px-3 py-3">
+          <div className="group flex flex-1 items-center justify-center gap-2 border-r border-pink px-3 py-3 text-xs font-bold uppercase text-plum/70 transition-colors hover:bg-pink hover:text-plum sm:border-r-0 sm:border-b sm:px-2">
             <DeleteReservation bookingId={id} onDelete={onDelete} />
           </div>
         )}

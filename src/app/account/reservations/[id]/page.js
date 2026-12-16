@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { getBooking } from "../../../../_lib/data-service";
 import { auth } from "../../../../_lib/auth";
 import Link from "next/link";
+import { continueBookingPayment } from "../../../../_lib/actions";
 
 export const metadata = {
   title: "Reservation details",
@@ -87,26 +88,26 @@ export default async function Page({ params }) {
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-sm text-plum/50">Check-out</span>
+            <span className="text-sm text-plum">Check-out</span>
             <span className="text-right font-medium text-plum">
               {format(new Date(endDate), "EEE, MMM dd, yyyy")}
             </span>
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-sm text-plum/50">Duration</span>
+            <span className="text-sm text-plum">Duration</span>
             <span className="font-medium text-plum">{numNights} nights</span>
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-sm text-plum/50">Guests</span>
+            <span className="text-sm text-plum0">Guests</span>
             <span className="font-medium text-plum">
               {numGuests} {numGuests === 1 ? "guest" : "guests"}
             </span>
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-sm text-plum/50">Breakfast</span>
+            <span className="text-sm text-plum0">Breakfast</span>
             <span className="font-medium text-plum">
               {hasBreakfast ? "Included" : "Not included"}
             </span>
@@ -114,7 +115,7 @@ export default async function Page({ params }) {
 
           {experiences?.title && (
             <div className="flex justify-between gap-4">
-              <span className="text-sm text-plum/50">Experience</span>
+              <span className="text-sm text-plum">Experience</span>
               <span className="text-right font-medium text-plum">
                 {experiences.title}
               </span>
@@ -123,7 +124,7 @@ export default async function Page({ params }) {
 
           {observations && (
             <div>
-              <p className="text-sm text-plum/50">Additional notes</p>
+              <p className="text-sm text-plum">Additional notes</p>
               <p className="mt-1 text-sm text-plum">{observations}</p>
             </div>
           )}
@@ -139,33 +140,35 @@ export default async function Page({ params }) {
         <div className="mt-6 space-y-3">
           {isPending && (
             <>
-              <p className="text-sm text-amber-700">
+              <p className="text-sm text-salmon">
                 Your reservation is awaiting payment.
               </p>
 
-              <p className="text-xs text-plum/50">
+              <p className="text-xs text-plum">
                 Your dates are temporarily held until{" "}
                 {format(new Date(holdExpiresAt), "MMM dd, yyyy 'at' HH:mm")}.
               </p>
 
-              <Link
-                href={`/account/reservations/edit/${booking.id}`}
-                className="block rounded-lg border border-pink px-4 py-3 text-center text-sm font-semibold text-plum transition-colors hover:bg-pink"
-              >
-                Edit reservation
-              </Link>
+              <form action={continueBookingPayment.bind(null, booking.id)}>
+                <button
+                  type="submit"
+                  className="block w-full rounded-lg bg-teal px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-aqua"
+                >
+                  Proceed to payment
+                </button>
+              </form>
             </>
           )}
 
           {isConfirmed && (
-            <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+            <p className="rounded-lg bg-green-50 p-3 text-sm text-teal">
               Your reservation is confirmed and payment has been received.
             </p>
           )}
 
           {isExpired && (
             <div className="space-y-3">
-              <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <p className="rounded-lg bg-red-50 p-3 text-sm text-red">
                 Your reservation hold has expired. Your dates are no longer
                 reserved.
               </p>

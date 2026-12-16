@@ -503,11 +503,12 @@ async function createStripeCheckoutSession(booking, totalPrice, holdExpiresAt) {
 }
 
 // save stripe session id
-async function saveStripeSessionId(bookingId, stripeSessionId) {
+async function saveStripeSessionId(bookingId, stripeSessionId, guestId) {
   const { error } = await supabaseAdmin
     .from("bookings")
     .update({ stripeSessionId })
-    .eq("id", bookingId);
+    .eq("id", bookingId)
+    .eq("guestId", guestId);
 
   if (error) {
     console.error("Stripe session update error:", error);
@@ -540,7 +541,74 @@ export async function continueBookingPayment(bookingId) {
     throw new Error("This reservation is no longer active");
   }
 
-  // more checks will follow here
+  const holdExpiresAt = new Date(booking.holdExpiresAt);
+
+  if (
+    !booking.holdExpiresAt ||
+    Number.isNaN(holdExpiresAt.getTime()) ||
+    holdExpiresAt <= new Date()
+  ) {
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({ status: "expired" })
+      .eq("id", booking.id)
+      .eq("guestId", guestId);
+
+    if (error) {
+      console.error(error);
+      throw new Error("Could not update reservation status");
+    }
+
+    revalidatePath(`/account/reservations/${booking.id}`);
+    redirect(`/account/reservations/${booking.id}`);
+  }
+  // check for an existing stripe checkout sesh
+  if (booking.stripeSessionId) {
+    const session = await stripe.checkout.sessions.retrieve(
+      booking.stripeSessionId,
+    );
+
+    if (session.status === "open" && session.url) {
+      redirect(session.url);
+    }
+    if (session.status === "complete") {
+      throw new Error(
+        "This checkout has already been completed. Please wait for payment confirmation.",
+      );
+    }
+  }
+  // extend the reservation hold by 31 minutes
+  const newHoldExpiresAt = new Date(Date.now() + 31 * 60 * 1000);
+
+  const { error } = await supabaseAdmin
+    .from("bookings")
+    .update({
+      holdExpiresAt: newHoldExpiresAt.toISOString(),
+    })
+    .eq("id", booking.id)
+    .eq("guestId", guestId);
+
+  if (error) {
+    console.error(error);
+    throw new Error("Could not extend reservation hold");
+  }
+
+  // create new stripe sesh
+  const session = await createStripeCheckoutSession(
+    booking,
+    booking.totalPrice,
+    newHoldExpiresAt,
+  );
+
+  // save the stripe checkout session ID to the existing booking
+  await saveStripeSessionId(booking.id, session.id, guestId);
+
+  // redirect customer to stripe checkout
+  if (!session.url) {
+    throw new Error("Could not generate Stripe Checkout URL");
+  }
+
+  redirect(session.url);
 }
 
 // check booking availability

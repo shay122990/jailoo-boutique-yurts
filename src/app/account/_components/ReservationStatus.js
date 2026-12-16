@@ -1,4 +1,10 @@
-function ReservationStatus({ isPaid, hasBreakfast, pastBooking, status }) {
+function ReservationStatus({
+  isPaid,
+  hasBreakfast,
+  pastBooking,
+  status,
+  isExpired,
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isPaid ? (
@@ -24,9 +30,15 @@ function ReservationStatus({ isPaid, hasBreakfast, pastBooking, status }) {
         {pastBooking ? "Past" : "Upcoming"}
       </span>
       <span
-        className={`flex h-7 w-fit shrink-0 items-center rounded-md px-3 text-xs font-bold uppercase ${status === "unconfirmed" ? "bg-peach text-plum" : "bg-teal text-white"}`}
+        className={`flex h-7 w-fit shrink-0 items-center rounded-md px-3 text-xs font-bold uppercase ${
+          isExpired
+            ? "bg-red-100 text-red"
+            : status === "unconfirmed"
+              ? "bg-peach text-plum"
+              : "bg-teal text-white"
+        }`}
       >
-        {status}
+        {isExpired ? "Expired" : status}
       </span>
     </div>
   );
