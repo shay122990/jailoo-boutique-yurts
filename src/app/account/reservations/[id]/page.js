@@ -5,6 +5,7 @@ import { getBooking } from "../../../../_lib/data-service";
 import { auth } from "../../../../_lib/auth";
 import Link from "next/link";
 import { continueBookingPayment } from "../../../../_lib/actions";
+import SubmitButton from "../../../_components/SubmitButton";
 
 export const metadata = {
   title: "Reservation details",
@@ -150,12 +151,13 @@ export default async function Page({ params }) {
               </p>
 
               <form action={continueBookingPayment.bind(null, booking.id)}>
-                <button
+                <SubmitButton
                   type="submit"
+                  pendingLabel="Redirecting..."
                   className="block w-full rounded-lg bg-teal px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-aqua"
                 >
                   Proceed to payment
-                </button>
+                </SubmitButton>
               </form>
             </>
           )}

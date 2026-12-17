@@ -354,9 +354,13 @@ export async function updateReservation(formData) {
       throw new Error("Could not create refund adjustment");
     }
 
+    // request refund through stripe
+
+    // Request refund through Stripe
+    let refund;
+
     try {
-      // request refund through stripe
-      const refund = await stripe.refunds.create(
+      refund = await stripe.refunds.create(
         {
           payment_intent: booking.stripePaymentIntentId,
           amount: Math.round(refundAmount * 100),
@@ -370,23 +374,8 @@ export async function updateReservation(formData) {
           idempotencyKey: `reservation-refund-${adjustment.id}`,
         },
       );
-
-      // save stripe refund details
-      const { error: refundUpdateError } = await supabaseAdmin
-        .from("reservation_adjustments")
-        .update({
-          stripeRefundId: refund.id,
-          status: "processing_refund",
-        })
-        .eq("id", adjustment.id)
-        .eq("status", "pending_refund");
-
-      if (refundUpdateError) {
-        console.error(refundUpdateError);
-        throw new Error("Refund created but its details could not be saved");
-      }
     } catch (error) {
-      console.error("Stripe refund failed:", error);
+      console.error("Stripe refund creation failed:", error);
 
       await supabaseAdmin
         .from("reservation_adjustments")
@@ -395,6 +384,56 @@ export async function updateReservation(formData) {
         .eq("status", "pending_refund");
 
       throw new Error("Could not process reservation refund");
+    }
+
+    // Save Stripe refund ID and mark it as processing
+    const { error: refundUpdateError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .update({
+        stripeRefundId: refund.id,
+        status: "processing_refund",
+      })
+      .eq("id", adjustment.id)
+      .in("status", ["pending_refund", "processing_refund"]);
+
+    if (refundUpdateError) {
+      console.error("Could not save Stripe refund:", refundUpdateError);
+      throw new Error("Refund created but its details could not be saved");
+    }
+
+    // Handle the status returned directly by Stripe
+    if (refund.status === "succeeded") {
+      const { error: completionError } = await supabaseAdmin.rpc(
+        "complete_reservation_refund",
+        {
+          p_adjustment_id: adjustment.id,
+          p_stripe_refund_id: refund.id,
+        },
+      );
+
+      if (completionError) {
+        console.error("Refund completion failed:", completionError);
+        throw new Error(
+          "Refund succeeded, but the reservation update could not be completed",
+        );
+      }
+    } else if (refund.status === "pending") {
+      console.log("Refund is still processing:", refund.id);
+    } else if (["failed", "canceled"].includes(refund.status)) {
+      const { error } = await supabaseAdmin
+        .from("reservation_adjustments")
+        .update({ status: "failed" })
+        .eq("id", adjustment.id)
+        .eq("status", "processing_refund");
+
+      if (error) {
+        throw new Error("Could not update failed refund status");
+      }
+
+      throw new Error("Stripe could not complete the refund");
+    } else {
+      console.error("Unexpected Stripe refund status:", refund.status);
+      throw new Error(`Unexpected refund status: ${refund.status}`);
     }
   }
 
