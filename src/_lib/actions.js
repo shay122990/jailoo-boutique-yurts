@@ -110,15 +110,78 @@ export async function updateReservation(formData) {
     throw new Error("Reservation not found");
   }
 
-  if (!booking.isPaid) {
-    throw new Error("Only paid reservations can be edited here");
-  }
-
   // validate guest capacity
   const yurt = await getYurtPrice(booking.yurtId);
 
   if (!yurt || numGuests > yurt.capacity) {
     throw new Error("Invalid number of guests");
+  }
+
+  // prevent editing expired or inactive unpaid reservations
+  if (!booking.isPaid && booking.status !== "unconfirmed") {
+    throw new Error("This reservation can no longer be edited");
+  }
+
+  // unpaid res: update directly without payment adjustments
+  if (!booking.isPaid) {
+    if (booking.hasBreakfast && booking.breakfastPrice == null) {
+      throw new Error("Breakfast price is missing from this reservation");
+    }
+
+    const oldBreakfastCost = booking.hasBreakfast
+      ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
+      : 0;
+
+    const newBreakfastCost = booking.hasBreakfast
+      ? Number(booking.breakfastPrice) * numGuests * booking.numNights
+      : 0;
+
+    const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
+
+    const newTotalPrice = Number(
+      (Number(booking.totalPrice) + difference).toFixed(2),
+    );
+    // expire existing stripe checkout session if one exists
+    if (booking.stripeSessionId) {
+      const existingSession = await stripe.checkout.sessions.retrieve(
+        booking.stripeSessionId,
+      );
+
+      if (existingSession.status === "open") {
+        await stripe.checkout.sessions.expire(existingSession.id);
+      }
+
+      if (existingSession.status === "complete") {
+        throw new Error(
+          existingSession.payment_status === "paid"
+            ? "Payment has already been received. Please wait for confirmation."
+            : "Checkout has already been completed. Please try again later.",
+        );
+      }
+    }
+
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({
+        numGuests,
+        experienceId,
+        totalPrice: newTotalPrice,
+        stripeSessionId: null,
+      })
+      .eq("id", bookingId)
+      .eq("guestId", guestId)
+      .eq("status", "unconfirmed");
+
+    if (error) {
+      console.error(error);
+      throw new Error("Could not update reservation");
+    }
+
+    revalidatePath("/account/reservations");
+    revalidatePath(`/account/reservations/${bookingId}`);
+    revalidatePath(`/account/reservations/edit/${bookingId}`);
+
+    redirect(`/account/reservations/${bookingId}`);
   }
 
   if (booking.hasBreakfast && booking.breakfastPrice == null) {
@@ -343,7 +406,8 @@ export async function updateReservation(formData) {
         numGuests,
         experienceId,
       })
-      .eq("id", bookingId);
+      .eq("id", bookingId)
+      .eq("guestId", guestId);
 
     if (error) {
       throw new Error("Could not update reservation");
