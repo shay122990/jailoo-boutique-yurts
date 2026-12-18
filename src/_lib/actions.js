@@ -457,6 +457,32 @@ export async function updateReservation(formData) {
   revalidatePath(`/account/reservations/edit/${bookingId}`);
 }
 
+export async function getRefundStatus(bookingId) {
+  const guestId = await requireGuest();
+
+  const booking = await getBooking(bookingId, guestId);
+
+  if (!booking) {
+    throw new Error("Reservation not found.");
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("reservation_adjustments")
+    .select("id, amount, status")
+    .eq("bookingId", Number(bookingId))
+    .eq("type", "refund")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Refund status error:", error);
+    throw new Error("Could not retrieve refund status.");
+  }
+
+  return data;
+}
+
 // ----------------------- CREATE BOOKING ----------
 /////////////////////////////////////////////////////
 // validate booking form

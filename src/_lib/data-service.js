@@ -131,6 +131,24 @@ export async function getBookings(guestId) {
   return data;
 }
 
+export async function getLatestRefundAdjustment(bookingId) {
+  const { data, error } = await supabaseAdmin
+    .from("reservation_adjustments")
+    .select("id, amount, status")
+    .eq("bookingId", Number(bookingId))
+    .eq("type", "refund")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Refund adjustment fetch error:", error);
+    throw new Error("Could not fetch refund status");
+  }
+
+  return data;
+}
+
 export async function getBookedDatesByYurtId(yurtId) {
   const today = new Date().toISOString().split("T")[0];
   const now = Date.now();
@@ -240,21 +258,6 @@ export async function updateGuest(id, updatedFields) {
   }
   return data;
 }
-
-// export async function updateBooking(id, updatedFields) {
-//   const { data, error } = await supabase
-//     .from("bookings")
-//     .update(updatedFields)
-//     .eq("id", id)
-//     .select()
-//     .single();
-
-//   if (error) {
-//     console.error(error);
-//     throw new Error("Booking could not be updated");
-//   }
-//   return data;
-// }
 
 // GET EXPERIENCES
 export async function getExperiences() {

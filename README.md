@@ -1,12 +1,8 @@
 https://jailoo-boutique-yurts.vercel.app/
 
 TODO
-!!! user exists payment flow
-add ui for confirm and proceed with payment flow
 
 1. create ui indication of successful refund
-
-## resume action must never insert another booking
 
 CONNECT:
 for local listener : stripe listen --events checkout.session.completed --forward-to localhost:3000/api/webhook/stripe

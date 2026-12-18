@@ -3,6 +3,7 @@ import {
   getBooking,
   getExperiences,
   getYurtById,
+  getLatestRefundAdjustment,
 } from "../../../../../_lib/data-service";
 import { auth } from "../../../../../_lib/auth";
 import { redirect, notFound } from "next/navigation";
@@ -21,8 +22,17 @@ async function Page({ params }) {
   const booking = await getBooking(bookingId, session.user.guestId);
 
   if (!booking) notFound();
+  const refundAdjustment = await getLatestRefundAdjustment(bookingId);
 
-  const { yurtId, numGuests, experienceId, hasBreakfast } = booking;
+  const {
+    yurtId,
+    numGuests,
+    experienceId,
+    hasBreakfast,
+    breakfastPrice,
+    numNights,
+    isPaid,
+  } = booking;
 
   const { capacity } = await getYurtById(yurtId);
   const experiences = await getExperiences();
@@ -94,12 +104,50 @@ async function Page({ params }) {
           </FormSelect>
         </FormField>
 
-        <div className="flex justify-end border-t border-pink pt-5">
+        <div className="flex flex-col items-end border-t border-pink pt-5">
           <SubmitButton
-            pendingLabel={hasBreakfast ? "Redirecting..." : "Updating..."}
+            pendingLabel="Updating..."
+            numGuests={numGuests}
+            breakfastPrice={breakfastPrice}
+            numNights={numNights}
+            hasBreakfast={hasBreakfast}
+            isPaid={isPaid}
           >
             Update Reservation
           </SubmitButton>
+
+          {refundAdjustment && (
+            <div className="mt-4 w-full rounded-lg border border-pink bg-pink/10 p-4 text-sm text-plum">
+              <p className="font-semibold">Refund status</p>
+
+              {refundAdjustment.status === "pending_refund" && (
+                <p className="mt-1">Your refund is being initiated.</p>
+              )}
+
+              {refundAdjustment.status === "processing_refund" && (
+                <p className="mt-1">
+                  Your refund is processing. It will be returned to your
+                  original payment method.
+                </p>
+              )}
+
+              {refundAdjustment.status === "completed" && (
+                <p className="mt-1 text-green-700">
+                  Your refund has been completed.
+                </p>
+              )}
+
+              {refundAdjustment.status === "failed" && (
+                <p className="mt-1 text-red-600">
+                  Your refund could not be processed.
+                </p>
+              )}
+
+              <p className="mt-2 text-plum/60">
+                Refund amount: ${Number(refundAdjustment.amount).toFixed(2)}
+              </p>
+            </div>
+          )}
         </div>
       </form>
     </div>
