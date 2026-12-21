@@ -65,22 +65,19 @@ export async function updateGuestProfile(formData) {
 export async function deleteReservation(bookingId) {
   const guestId = await requireGuest();
 
-  const guestBookings = await getBookings(guestId);
-
-  const guestBookingIds = guestBookings.map((booking) => booking.id);
-
-  if (!guestBookingIds.includes(bookingId))
-    throw new Error("You are not allowed to delete this booking");
-
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("bookings")
-    .delete()
-    .eq("id", bookingId);
+    .update({ isHidden: true })
+    .eq("id", bookingId)
+    .eq("guestId", guestId)
+    .select("id")
+    .single();
 
-  if (error) {
-    console.error(error);
-    throw new Error("Booking could not be deleted");
+  if (error || !data) {
+    console.error("Could not hide booking:", error);
+    throw new Error("Reservation could not be removed");
   }
+
   revalidatePath("/account/reservations");
 }
 

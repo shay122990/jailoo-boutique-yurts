@@ -121,7 +121,8 @@ export async function getBookings(guestId) {
       `,
     )
     .eq("guestId", guestId)
-    .order("startDate");
+    .order("startDate")
+    .eq("isHidden", false);
 
   if (error) {
     console.error("Error fetching bookings:", error);
