@@ -10,6 +10,7 @@ function ReservationProvider({ children }) {
   const [hasBreakfast, setHasBreakfast] = useState(null);
   const [numGuests, setNumGuests] = useState(null);
   const resetRange = () => setRange(initialState); // for date selector btn
+  const [previousYurt, setPreviousYurt] = useState(null);
 
   const resetReservation = function () {
     setRange(initialState);
@@ -28,6 +29,8 @@ function ReservationProvider({ children }) {
         setNumGuests,
         resetReservation,
         resetRange,
+        previousYurt,
+        setPreviousYurt,
       }}
     >
       {children}

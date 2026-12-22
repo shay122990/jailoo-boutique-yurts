@@ -1,5 +1,5 @@
-import { auth } from "../../../_lib/auth";
 import { getGuest } from "../../../_lib/data-service";
+import { requireGuest } from "../../../_lib/requireGuest";
 import SelectCountry from "../_components/SelectCountry";
 import UpdateProfileForm from "../_components/UpdateProfileForm";
 
@@ -8,8 +8,8 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth();
-  const guest = await getGuest(session.user.email);
+  const user = await requireGuest();
+  const guest = await getGuest(user.email);
   return (
     <div>
       <h2 className="font-semibold text-2xl text-accent-400 mb-4">

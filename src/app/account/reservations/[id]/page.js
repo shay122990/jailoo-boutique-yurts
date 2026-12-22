@@ -1,25 +1,21 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { format } from "date-fns";
 import { getBooking } from "../../../../_lib/data-service";
-import { auth } from "../../../../_lib/auth";
 import Link from "next/link";
 import { continueBookingPayment } from "../../../../_lib/actions";
 import SubmitButton from "../../../_components/SubmitButton";
+import { requireGuest } from "../../../../_lib/requireGuest";
 
 export const metadata = {
   title: "Reservation details",
 };
 
 export default async function Page({ params }) {
-  const session = await auth();
-
-  if (!session?.user?.guestId) {
-    redirect("/login");
-  }
+  const user = await requireGuest();
 
   const { id } = await params;
-  const booking = await getBooking(id, session.user.guestId);
+  const booking = await getBooking(id, user.guestId);
 
   if (!booking) {
     notFound();

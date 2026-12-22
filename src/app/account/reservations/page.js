@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { auth } from "../../../_lib/auth";
 import { getBookings } from "../../../_lib/data-service";
 import ReservationList from "../_components/ReservationList";
 import { ArrowRightIcon } from "@heroicons/react/24/solid";
+import { requireGuest } from "../../../_lib/requireGuest";
 
 export const metadata = {
   title: "Reservations",
 };
 
 export default async function Page() {
-  // throw new Error("Testing the error page for ui");
-
-  const session = await auth();
-  const bookings = await getBookings(session.user.guestId);
+  const user = await requireGuest();
+  const bookings = await getBookings(user.guestId);
 
   return (
     <div>

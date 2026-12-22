@@ -2,6 +2,7 @@ import { Montserrat } from "next/font/google";
 import "./_styles/globals.css";
 import Header from "./_components/Header";
 import { ReservationProvider } from "../_context/ReservationContext";
+import ReservationReminder from "./yurts/_components/ReservationReminder";
 
 const mont = Montserrat({
   variable: "--heading-font",
@@ -22,14 +23,17 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body
-        className={` ${mont.variable} antialiased flex min-h-screen flex-col relative`}
+        className={`${mont.variable} antialiased flex min-h-screen flex-col relative`}
       >
-        <Header />
-        <div className="flex-1 px-8 py-12 grid w-full">
-          <main className="max-w-7xl mx-auto w-full">
-            <ReservationProvider>{children}</ReservationProvider>
-          </main>
-        </div>
+        <ReservationProvider>
+          <Header />
+
+          <div className="flex-1 px-8 py-12 grid w-full">
+            <main className="max-w-7xl mx-auto w-full">{children}</main>
+          </div>
+
+          <ReservationReminder />
+        </ReservationProvider>
       </body>
     </html>
   );

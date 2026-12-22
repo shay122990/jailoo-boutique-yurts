@@ -1,18 +1,15 @@
-import { auth } from "../../_lib/auth";
 import Image from "next/image";
 import { UserIcon, EnvelopeIcon } from "@heroicons/react/24/outline";
-import { redirect } from "next/navigation";
+import { requireGuest } from "../../_lib/requireGuest";
 
 export const metadata = {
   title: "Guest area",
 };
 
 export default async function Page() {
-  const session = await auth();
+  const user = await requireGuest();
 
-  if (!session?.user) redirect("/login");
-
-  const { name, email, image } = session.user;
+  const { name, email, image } = user;
   const firstName = name?.split(" ").at(0);
 
   return (

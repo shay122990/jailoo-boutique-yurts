@@ -5,21 +5,19 @@ import {
   getYurtById,
   getLatestRefundAdjustment,
 } from "../../../../../_lib/data-service";
-import { auth } from "../../../../../_lib/auth";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import SubmitButton from "../../../../_components/SubmitButton";
 import FormField from "../../../../_components/FormField";
 import FormSelect from "../../../../_components/FormSelect";
 import { formInput } from "../../../../_styles/formStyles";
+import { requireGuest } from "../../../../../_lib/requireGuest";
 
 async function Page({ params }) {
-  const session = await auth();
-
-  if (!session?.user?.guestId) redirect("/login");
+  const user = await requireGuest();
 
   const { bookingId } = await params;
 
-  const booking = await getBooking(bookingId, session.user.guestId);
+  const booking = await getBooking(bookingId, user.guestId);
 
   if (!booking) notFound();
   const refundAdjustment = await getLatestRefundAdjustment(bookingId);

@@ -13,8 +13,6 @@ import { supabaseAdmin } from "../../../../_lib/supabaseAdmin";
 // Webhook processing error handling and failed event recording.
 
 export async function POST(request) {
-  console.log("STRIPE WEBHOOK ROUTE HIT");
-
   // verify stripe signature
   const body = await request.text();
   const signature = request.headers.get("stripe-signature");
