@@ -25,7 +25,7 @@ export async function signOutAction() {
 }
 
 export async function updateGuestProfile(formData) {
-  const guestId = await requireGuest();
+  const { guestId } = await requireGuest();
 
   const nationalID = formData.get("nationalID");
   const nationalityValue = formData.get("nationality");
@@ -63,7 +63,7 @@ export async function updateGuestProfile(formData) {
 }
 
 export async function deleteReservation(bookingId) {
-  const guestId = await requireGuest();
+  const { guestId } = await requireGuest();
 
   const { data, error } = await supabaseAdmin
     .from("bookings")
@@ -89,8 +89,7 @@ export async function updateReservation(formData) {
   const experienceId = rawExperienceId ? Number(rawExperienceId) : null;
 
   // authenticate user
-  const user = await requireGuest();
-  const guestId = user.guestId;
+  const { guestId } = await requireGuest();
 
   // validate form data
   if (!Number.isInteger(bookingId) || bookingId < 1) {
@@ -455,7 +454,7 @@ export async function updateReservation(formData) {
 }
 
 export async function getRefundStatus(bookingId) {
-  const guestId = await requireGuest();
+  const { guestId } = await requireGuest();
 
   const booking = await getBooking(bookingId, guestId);
 
@@ -644,7 +643,7 @@ async function saveStripeSessionId(bookingId, stripeSessionId, guestId) {
 
 export async function continueBookingPayment(bookingId) {
   // authenticate customer
-  const guestId = await requireGuest();
+  const { guestId } = await requireGuest();
 
   // validate booking ID
   if (!Number.isInteger(Number(bookingId)) || Number(bookingId) < 1) {
@@ -788,7 +787,7 @@ async function checkBookingAvailability(yurtId, startDate, endDate) {
 
 export async function createBooking(bookingData, formData) {
   // authenticate user
-  const guestId = await requireGuest();
+  const { guestId } = await requireGuest();
 
   // retrieve yurt and settings
   const yurt = await getYurtPrice(bookingData.yurtId);

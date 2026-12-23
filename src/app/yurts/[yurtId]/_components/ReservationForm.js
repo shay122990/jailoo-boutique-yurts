@@ -4,12 +4,12 @@ import Image from "next/image";
 import { UserCircleIcon } from "@heroicons/react/24/outline";
 import { useReservation } from "@/_context/ReservationContext";
 import { differenceInDays } from "date-fns";
-import { createBooking } from "@/_lib/data-service";
 import FormField from "@/app/_components/FormField";
 import FormSelect from "@/app/_components/FormSelect";
 import FormTextarea from "@/app/_components/FormTextarea";
 import SubmitButton from "@/app/_components/SubmitButton";
 import { formInput } from "@/app/_styles/formStyles";
+import { createBooking } from "@/_lib/actions";
 
 function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
   const {

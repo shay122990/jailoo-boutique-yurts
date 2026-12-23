@@ -1,23 +1,35 @@
+import "server-only";
 import { eachDayOfInterval } from "date-fns";
 import { supabase } from "./supabase";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { notFound } from "next/navigation";
 import countries from "world-countries";
 
-/////////////
-// GET
+// ========================================
+// SHARED HELPERS
+// ========================================
+
+function handleDatabaseError(error, message) {
+  if (!error) return;
+
+  console.error(message, error);
+  throw new Error(message);
+}
+
+// ========================================
+// YURTS
+// ========================================
 
 export async function getYurt(slug) {
   const { data, error } = await supabase
     .from("yurts")
     .select("*")
     .eq("slug", slug)
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    console.error("Error fetching yurt:", error);
-    notFound();
-  }
+  handleDatabaseError(error, "Yurt could not be loaded");
+
+  if (!data) notFound();
 
   return data;
 }
@@ -27,12 +39,9 @@ export async function getYurtById(id) {
     .from("yurts")
     .select("capacity")
     .eq("id", id)
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    console.error("Error fetching yurt:", error);
-    throw new Error("Yurt could not be loaded");
-  }
+  handleDatabaseError(error, "Yurt could not be loaded");
 
   return data;
 }
@@ -40,13 +49,11 @@ export async function getYurtById(id) {
 export async function getYurtPrice(id) {
   const { data, error } = await supabase
     .from("yurts")
-    .select("price, discount")
+    .select("price, discount, capacity")
     .eq("id", id)
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    console.error(error);
-  }
+  handleDatabaseError(error, "Yurt pricing could not be loaded");
 
   return data;
 }
@@ -57,25 +64,55 @@ export async function getYurts() {
     .select("*")
     .order("name");
 
-  if (error) {
-    console.error("Could not fetch yurts:", error.message);
-    throw new Error("Yurts could not be loaded");
-  }
+  handleDatabaseError(error, "Yurts could not be loaded");
 
   return data;
 }
-// Guests are uniquely identified by their email address
+
+// ========================================
+// GUESTS
+// ========================================
+
 export async function getGuest(email) {
   const { data, error } = await supabase
     .from("guests")
     .select("*")
     .eq("email", email)
-    .maybeSingle(); // in possibility that this is the first ever created guest
+    .maybeSingle();
 
   if (error) throw error;
-  // No error here! We handle the possibility of no guest in the sign in callback
+
   return data;
 }
+
+export async function createGuest(newGuest) {
+  const { data, error } = await supabase
+    .from("guests")
+    .insert([newGuest])
+    .select()
+    .single();
+
+  handleDatabaseError(error, "Guest could not be created");
+
+  return data;
+}
+
+export async function updateGuest(id, updatedFields) {
+  const { data, error } = await supabase
+    .from("guests")
+    .update(updatedFields)
+    .eq("id", id)
+    .select()
+    .single();
+
+  handleDatabaseError(error, "Guest could not be updated");
+
+  return data;
+}
+
+// ========================================
+// BOOKINGS
+// ========================================
 
 export async function getBooking(id, guestId) {
   const { data, error } = await supabaseAdmin
@@ -84,7 +121,8 @@ export async function getBooking(id, guestId) {
       `
       *,
       yurts (
-        name, slug
+        name,
+        slug
       ),
       experiences (
         title
@@ -95,10 +133,7 @@ export async function getBooking(id, guestId) {
     .eq("guestId", guestId)
     .maybeSingle();
 
-  if (error) {
-    console.error("Error fetching booking:", error);
-    throw new Error("Booking could not get loaded");
-  }
+  handleDatabaseError(error, "Booking could not be loaded");
 
   return data;
 }
@@ -108,29 +143,65 @@ export async function getBookings(guestId) {
     .from("bookings")
     .select(
       `
-        *,
-        yurts (
-          name,
-          image,
-          image_blur
-        ),
-        experiences (
-          id,
-          title
-        )
-      `,
+      *,
+      yurts (
+        name,
+        image,
+        image_blur
+      ),
+      experiences (
+        id,
+        title
+      )
+    `,
     )
     .eq("guestId", guestId)
-    .order("startDate")
-    .eq("isHidden", false);
+    .eq("isHidden", false)
+    .order("startDate");
 
-  if (error) {
-    console.error("Error fetching bookings:", error);
-    throw new Error("Bookings could not get loaded");
-  }
+  handleDatabaseError(error, "Bookings could not be loaded");
 
   return data;
 }
+
+// ========================================
+// BOOKING AVAILABILITY
+// ========================================
+
+export async function getBookedDatesByYurtId(yurtId) {
+  const today = new Date().toISOString().slice(0, 10);
+  const now = Date.now();
+
+  const { data, error } = await supabaseAdmin
+    .from("bookings")
+    .select("startDate, endDate, status, holdExpiresAt")
+    .eq("yurtId", yurtId)
+    .gte("endDate", today)
+    .in("status", ["confirmed", "unconfirmed"]);
+
+  handleDatabaseError(error, "Bookings could not be loaded");
+
+  // Confirmed bookings and active temporary holds block dates.
+  const activeBookings = data.filter((booking) => {
+    if (booking.status === "confirmed") return true;
+
+    return (
+      booking.holdExpiresAt && new Date(booking.holdExpiresAt).getTime() > now
+    );
+  });
+
+  // Checkout dates remain available.
+  return activeBookings.flatMap((booking) => {
+    return eachDayOfInterval({
+      start: new Date(`${booking.startDate.slice(0, 10)}T00:00:00`),
+      end: new Date(`${booking.endDate.slice(0, 10)}T00:00:00`),
+    }).slice(0, -1);
+  });
+}
+
+// ========================================
+// RESERVATION ADJUSTMENTS
+// ========================================
 
 export async function getLatestRefundAdjustment(bookingId) {
   const { data, error } = await supabaseAdmin
@@ -142,51 +213,14 @@ export async function getLatestRefundAdjustment(bookingId) {
     .limit(1)
     .maybeSingle();
 
-  if (error) {
-    console.error("Refund adjustment fetch error:", error);
-    throw new Error("Could not fetch refund status");
-  }
+  handleDatabaseError(error, "Could not fetch refund status");
 
   return data;
 }
 
-export async function getBookedDatesByYurtId(yurtId) {
-  const today = new Date().toISOString().split("T")[0];
-  const now = Date.now();
-
-  const { data, error } = await supabaseAdmin
-    .from("bookings")
-    .select("startDate, endDate, status, holdExpiresAt")
-    .eq("yurtId", yurtId)
-    .gte("endDate", today)
-    .in("status", ["confirmed", "unconfirmed"]);
-
-  if (error) {
-    console.error("Error fetching booked dates:", error);
-    throw new Error("Bookings could not get loaded");
-  }
-
-  // Keep confirmed bookings and unexpired temporary holds.
-  const activeBookings = data.filter((booking) => {
-    if (booking.status === "confirmed") return true;
-
-    return (
-      booking.holdExpiresAt && new Date(booking.holdExpiresAt).getTime() > now
-    );
-  });
-
-  // Generate booked dates, excluding checkout dates.
-  const bookedDates = activeBookings
-    .map((booking) =>
-      eachDayOfInterval({
-        start: new Date(`${booking.startDate.slice(0, 10)}T00:00:00`),
-        end: new Date(`${booking.endDate.slice(0, 10)}T00:00:00`),
-      }).slice(0, -1),
-    )
-    .flat();
-
-  return bookedDates;
-}
+// ========================================
+// SETTINGS
+// ========================================
 
 export async function getYurtSettings() {
   const { data, error } = await supabase
@@ -194,10 +228,7 @@ export async function getYurtSettings() {
     .select("*")
     .single();
 
-  if (error) {
-    console.error("Could not fetch yurt settings:", error);
-    throw new Error("Yurt settings could not be loaded");
-  }
+  handleDatabaseError(error, "Yurt settings could not be loaded");
 
   return data;
 }
@@ -211,66 +242,17 @@ export async function getCountries() {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/////////////
-// CREATE
+// ========================================
+// EXPERIENCES
+// ========================================
 
-export async function createGuest(newGuest) {
-  const { data, error } = await supabase.from("guests").insert([newGuest]);
-
-  if (error) {
-    console.error(error);
-    throw new Error("Guest could not be created");
-  }
-
-  return data;
-}
-
-export async function createBooking(newBooking) {
-  const { data, error } = await supabase
-    .from("bookings")
-    .insert([newBooking])
-    // So that the newly created object gets returned!
-    .select()
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw new Error("Booking could not be created");
-  }
-
-  return data;
-}
-
-/////////////
-// UPDATE
-
-// The updatedFields is an object which should ONLY contain the updated data
-export async function updateGuest(id, updatedFields) {
-  const { data, error } = await supabase
-    .from("guests")
-    .update(updatedFields)
-    .eq("id", id)
-    .select()
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw new Error("Guest could not be updated");
-  }
-  return data;
-}
-
-// GET EXPERIENCES
 export async function getExperiences() {
   const { data, error } = await supabase
     .from("experiences")
     .select("*")
     .order("id");
 
-  if (error) {
-    console.error("Could not fetch experiences:", error.message);
-    throw new Error("Experiences could not be loaded");
-  }
+  handleDatabaseError(error, "Experiences could not be loaded");
 
   return data;
 }
