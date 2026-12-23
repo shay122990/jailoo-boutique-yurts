@@ -8,7 +8,7 @@ export async function requireGuest() {
   if (!session?.user?.guestId) {
     redirect("/login");
   }
-  console.log("Session user:", session.user);
+  // console.log("Session user:", session.user);
 
   return session.user;
 }

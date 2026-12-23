@@ -1,15 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useReservation } from "../../../../_context/ReservationContext";
-import { differenceInDays } from "date-fns";
-import { createBooking } from "../../../../_lib/actions";
-import SubmitButton from "../../../_components/SubmitButton";
 import { UserCircleIcon } from "@heroicons/react/24/outline";
-import FormField from "../../../_components/FormField";
-import { formInput } from "../../../_styles/formStyles";
-import FormSelect from "../../../_components/FormSelect";
-import FormTextarea from "../../../_components/FormTextarea";
+import { useReservation } from "@/_context/ReservationContext";
+import { differenceInDays } from "date-fns";
+import { createBooking } from "@/_lib/data-service";
+import FormField from "@/app/_components/FormField";
+import FormSelect from "@/app/_components/FormSelect";
+import FormTextarea from "@/app/_components/FormTextarea";
+import SubmitButton from "@/app/_components/SubmitButton";
+import { formInput } from "@/app/_styles/formStyles";
 
 function ReservationForm({ yurt, experiences, user, breakfastPrice }) {
   const {

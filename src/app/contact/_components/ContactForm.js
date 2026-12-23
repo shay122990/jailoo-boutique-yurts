@@ -1,13 +1,13 @@
 "use client";
 
+import { sendContactEnquiry } from "@/_lib/actions";
+import FormField from "@/app/_components/FormField";
+import FormInput from "@/app/_components/FormInput";
+import FormSelect from "@/app/_components/FormSelect";
+import FormTextarea from "@/app/_components/FormTextarea";
+import SubmitButton from "@/app/_components/SubmitButton";
+import { formInput } from "@/app/_styles/formStyles";
 import { useActionState } from "react";
-import { sendContactEnquiry } from "../../../_lib/actions";
-import SubmitButton from "../../_components/SubmitButton";
-import FormField from "../../_components/FormField";
-import FormInput from "../../_components/FormInput";
-import FormSelect from "../../_components/FormSelect";
-import FormTextarea from "../../_components/FormTextarea";
-import { formInput } from "../../_styles/formStyles";
 
 export default function ContactForm() {
   const initialState = {

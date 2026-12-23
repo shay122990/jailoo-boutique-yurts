@@ -1,16 +1,14 @@
 import { CalendarDaysIcon, SparklesIcon } from "@heroicons/react/24/outline";
-
+import DateSelector from "./DateSelector";
+import ReservationForm from "./ReservationForm";
+import ReservationAvailabilityRefresh from "./ReservationAvailabilityRefresh";
+import LoginMessage from "@/app/_components/LoginMessage";
+import { auth } from "@/_lib/auth";
 import {
   getBookedDatesByYurtId,
   getExperiences,
   getYurtSettings,
-} from "../../../../_lib/data-service";
-
-import DateSelector from "./DateSelector";
-import ReservationForm from "./ReservationForm";
-import LoginMessage from "../../../_components/LoginMessage";
-import { auth } from "../../../../_lib/auth";
-import ReservationAvailabilityRefresh from "./ReservationAvailabilityRefresh";
+} from "@/_lib/data-service";
 
 async function Reservation({ yurt }) {
   const [settings, bookedDates, experiences] = await Promise.all([

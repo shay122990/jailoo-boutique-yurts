@@ -9,8 +9,8 @@ import {
 } from "date-fns";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
-import { useReservation } from "../../../../_context/ReservationContext";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
+import { useReservation } from "@/_context/ReservationContext";
 
 function isAlreadyBooked(range, datesArr) {
   if (!range.from || !range.to) return false;

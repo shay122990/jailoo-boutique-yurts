@@ -1,4 +1,4 @@
-import { getExperiences } from "../../../_lib/data-service";
+import { getExperiences } from "@/_lib/data-service";
 import ExperienceCard from "./ExperienceCard";
 
 export default async function ExperiencesGrid() {

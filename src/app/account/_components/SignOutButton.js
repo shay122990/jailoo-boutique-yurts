@@ -1,5 +1,5 @@
+import { signOutAction } from "@/_lib/actions";
 import { ArrowRightStartOnRectangleIcon } from "@heroicons/react/24/solid";
-import { signOutAction } from "../../../_lib/actions";
 
 function SignOutButton() {
   return (

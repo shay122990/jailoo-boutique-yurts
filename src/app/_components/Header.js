@@ -1,6 +1,6 @@
 import Navigation from "./Navigation";
 import Logo from "./Logo";
-import { auth } from "../../_lib/auth";
+import { auth } from "@/_lib/auth";
 
 export default async function Header() {
   const session = await auth();

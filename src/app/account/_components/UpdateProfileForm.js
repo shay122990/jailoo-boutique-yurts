@@ -1,8 +1,7 @@
-import { updateGuestProfile } from "../../../_lib/actions";
-import FormField from "../../_components/FormField";
-import FormInput from "../../_components/FormInput";
-import SubmitButton from "../../_components/SubmitButton";
-import { editInput, formInput } from "../../_styles/formStyles";
+import { updateGuestProfile } from "@/_lib/actions";
+import FormField from "@/app/_components/FormField";
+import FormInput from "@/app/_components/FormInput";
+import SubmitButton from "@/app/_components/SubmitButton";
 
 function UpdateProfileForm({ children, guest }) {
   const { fullName, email, nationalID, countryFlag } = guest;

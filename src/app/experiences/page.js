@@ -2,8 +2,8 @@ import PageHero from "../_components/PageHero";
 import ExperiencesGrid from "./_components/ExperiencesGrid";
 import ExperiencesCTA from "./_components/ExperiencesCTA";
 import { Suspense } from "react";
-import Spinner from "../_components/Spinner";
 import experiences from "../../../public/experiences-hero.jpg";
+import Spinner from "../_components/Spinner";
 
 export const metadata = {
   title: "Experiences | Jailoo",

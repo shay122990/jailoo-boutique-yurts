@@ -1,6 +1,6 @@
+import Spinner from "@/app/_components/Spinner";
 import { TrashIcon } from "@heroicons/react/24/solid";
 import { useTransition } from "react";
-import Spinner from "../../_components/Spinner";
 
 function DeleteReservation({ bookingId, onDelete }) {
   const [isPending, startTransition] = useTransition();

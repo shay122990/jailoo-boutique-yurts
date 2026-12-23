@@ -1,6 +1,6 @@
+import { supabaseAdmin } from "@/_lib/supabaseAdmin";
 import { NextResponse } from "next/server";
-import stripe from "../../../../_lib/stripe";
-import { supabaseAdmin } from "../../../../_lib/supabaseAdmin";
+import stripe from "@/_lib/stripe";
 
 // Stripe signature verification.
 // Stripe webhook event claiming to prevent duplicate processing.

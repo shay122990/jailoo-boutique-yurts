@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { auth } from "../../../_lib/auth";
-import { supabaseAdmin } from "../../../_lib/supabaseAdmin";
+
 import { ArrowRightIcon } from "@heroicons/react/24/solid";
+import { auth } from "@/_lib/auth";
+import { supabaseAdmin } from "@/_lib/supabaseAdmin";
 
 export default async function Page({ searchParams }) {
   const { session_id: sessionId } = await searchParams;

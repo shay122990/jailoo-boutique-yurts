@@ -1,10 +1,10 @@
 "use client";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { format } from "date-fns";
-import { useReservation } from "../../../_context/ReservationContext";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { useReservation } from "@/_context/ReservationContext";
 
 function ReservationReminder() {
   const pathname = usePathname();

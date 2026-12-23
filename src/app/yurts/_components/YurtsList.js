@@ -1,7 +1,7 @@
 import { connection } from "next/server";
-import { getYurts } from "../../../_lib/data-service";
 
 import YurtCard from "./YurtCard";
+import { getYurts } from "@/_lib/data-service";
 
 async function YurtList({ filter }) {
   // opt out of caching

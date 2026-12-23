@@ -1,5 +1,5 @@
+import BackButton from "@/app/_components/BackButton";
 import Image from "next/image";
-import BackButton from "../../../_components/BackButton";
 
 function YurtHero({ yurt }) {
   return (

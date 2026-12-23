@@ -1,5 +1,5 @@
-import { getCountries } from "../../../_lib/data-service";
-import FormSelect from "../../_components/FormSelect";
+import { getCountries } from "@/_lib/data-service";
+import FormSelect from "@/app/_components/FormSelect";
 
 async function SelectCountry({ defaultCountry, name, id, className }) {
   const countries = await getCountries();
