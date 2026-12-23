@@ -11,6 +11,7 @@ import FormField from "../../../../_components/FormField";
 import FormSelect from "../../../../_components/FormSelect";
 import { formInput } from "../../../../_styles/formStyles";
 import { requireGuest } from "../../../../../_lib/requireGuest";
+import RefundStatus from "@/app/account/_components/RefundStatus";
 
 async function Page({ params }) {
   const user = await requireGuest();
@@ -113,41 +114,12 @@ async function Page({ params }) {
           >
             Update Reservation
           </SubmitButton>
-
-          {refundAdjustment && (
-            <div className="mt-4 w-full rounded-lg border border-pink bg-pink/10 p-4 text-sm text-plum">
-              <p className="font-semibold">Refund status</p>
-
-              {refundAdjustment.status === "pending_refund" && (
-                <p className="mt-1">Your refund is being initiated.</p>
-              )}
-
-              {refundAdjustment.status === "processing_refund" && (
-                <p className="mt-1">
-                  Your refund is processing. It will be returned to your
-                  original payment method.
-                </p>
-              )}
-
-              {refundAdjustment.status === "completed" && (
-                <p className="mt-1 text-green-700">
-                  Your refund has been completed.
-                </p>
-              )}
-
-              {refundAdjustment.status === "failed" && (
-                <p className="mt-1 text-red-600">
-                  Your refund could not be processed.
-                </p>
-              )}
-
-              <p className="mt-2 text-plum/60">
-                Refund amount: ${Number(refundAdjustment.amount).toFixed(2)}
-              </p>
-            </div>
-          )}
         </div>
       </form>
+      <RefundStatus
+        bookingId={bookingId}
+        initialAdjustment={refundAdjustment}
+      />
     </div>
   );
 }

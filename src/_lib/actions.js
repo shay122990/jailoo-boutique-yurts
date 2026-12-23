@@ -89,7 +89,8 @@ export async function updateReservation(formData) {
   const experienceId = rawExperienceId ? Number(rawExperienceId) : null;
 
   // authenticate user
-  const guestId = await requireGuest();
+  const user = await requireGuest();
+  const guestId = user.guestId;
 
   // validate form data
   if (!Number.isInteger(bookingId) || bookingId < 1) {
@@ -353,7 +354,6 @@ export async function updateReservation(formData) {
 
     // request refund through stripe
 
-    // Request refund through Stripe
     let refund;
 
     try {
