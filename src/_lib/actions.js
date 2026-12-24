@@ -2,12 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { signIn, signOut } from "./auth";
 import { supabase } from "./supabase";
-import {
-  getBooking,
-  getBookings,
-  getYurtPrice,
-  getYurtSettings,
-} from "./data-service";
+import { getBooking, getYurtPrice, getYurtSettings } from "./data-service";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { Resend } from "resend";
@@ -88,10 +83,10 @@ export async function updateReservation(formData) {
   const rawExperienceId = formData.get("experienceId");
   const experienceId = rawExperienceId ? Number(rawExperienceId) : null;
 
-  // authenticate user
+  // Authenticate user
   const { guestId } = await requireGuest();
 
-  // validate form data
+  // Validate form data
   if (!Number.isInteger(bookingId) || bookingId < 1) {
     throw new Error("Invalid booking ID");
   }
@@ -100,45 +95,64 @@ export async function updateReservation(formData) {
     throw new Error("Invalid guest count");
   }
 
-  // retrieve booking
+  if (
+    rawExperienceId &&
+    (!Number.isInteger(experienceId) || experienceId < 1)
+  ) {
+    throw new Error("Invalid experience");
+  }
+
+  // Retrieve booking
   const booking = await getBooking(bookingId, guestId);
 
   if (!booking) {
     throw new Error("Reservation not found");
   }
 
-  // validate guest capacity
+  // Validate guest capacity
   const yurt = await getYurtPrice(booking.yurtId);
 
   if (!yurt || numGuests > yurt.capacity) {
     throw new Error("Invalid number of guests");
   }
 
-  // prevent editing expired or inactive unpaid reservations
+  // Prevent editing expired or inactive unpaid reservations
   if (!booking.isPaid && booking.status !== "unconfirmed") {
     throw new Error("This reservation can no longer be edited");
   }
 
-  // unpaid res: update directly without payment adjustments
+  // Helper to refresh reservation pages
+  const refreshReservation = () => {
+    revalidatePath("/account/reservations");
+    revalidatePath(`/account/reservations/${bookingId}`);
+    revalidatePath(`/account/reservations/edit/${bookingId}`);
+  };
+
+  // Calculate breakfast price difference
+  if (booking.hasBreakfast && booking.breakfastPrice == null) {
+    throw new Error("Breakfast price is missing from this reservation");
+  }
+
+  const oldBreakfastCost = booking.hasBreakfast
+    ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
+    : 0;
+
+  const newBreakfastCost = booking.hasBreakfast
+    ? Number(booking.breakfastPrice) * numGuests * booking.numNights
+    : 0;
+
+  const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
+
+  // --------------------------------------------------
+  // UNPAID RESERVATION
+  // --------------------------------------------------
+
   if (!booking.isPaid) {
-    if (booking.hasBreakfast && booking.breakfastPrice == null) {
-      throw new Error("Breakfast price is missing from this reservation");
-    }
-
-    const oldBreakfastCost = booking.hasBreakfast
-      ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
-      : 0;
-
-    const newBreakfastCost = booking.hasBreakfast
-      ? Number(booking.breakfastPrice) * numGuests * booking.numNights
-      : 0;
-
-    const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
-
     const newTotalPrice = Number(
       (Number(booking.totalPrice) + difference).toFixed(2),
     );
-    // expire existing stripe checkout session if one exists
+
+    // Expire existing Stripe Checkout Session if one exists
     if (booking.stripeSessionId) {
       const existingSession = await stripe.checkout.sessions.retrieve(
         booking.stripeSessionId,
@@ -174,29 +188,16 @@ export async function updateReservation(formData) {
       throw new Error("Could not update reservation");
     }
 
-    revalidatePath("/account/reservations");
-    revalidatePath(`/account/reservations/${bookingId}`);
-    revalidatePath(`/account/reservations/edit/${bookingId}`);
+    refreshReservation();
 
-    redirect(`/account/reservations/${bookingId}`);
+    // No refund was created, so don't include a refundId.
+    redirect(`/account/reservations/edit/${bookingId}`);
   }
 
-  if (booking.hasBreakfast && booking.breakfastPrice == null) {
-    throw new Error("Breakfast price is missing from this reservation");
-  }
+  // --------------------------------------------------
+  // CHECK FOR EXISTING PENDING ADJUSTMENTS
+  // --------------------------------------------------
 
-  // calculate breakfast price difference
-  const oldBreakfastCost = booking.hasBreakfast
-    ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
-    : 0;
-
-  const newBreakfastCost = booking.hasBreakfast
-    ? Number(booking.breakfastPrice) * numGuests * booking.numNights
-    : 0;
-
-  const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
-
-  // check for pending adjustments
   const { data: pendingAdjustment, error: pendingError } = await supabaseAdmin
     .from("reservation_adjustments")
     .select("id, status, stripeCheckoutSessionId")
@@ -209,7 +210,7 @@ export async function updateReservation(formData) {
   }
 
   if (pendingAdjustment) {
-    // refunds must finish before another edit
+    // Refunds must finish before another edit
     if (pendingAdjustment.status !== "pending_payment") {
       throw new Error(
         "A refund is still being processed. Please try again later.",
@@ -222,7 +223,7 @@ export async function updateReservation(formData) {
       );
     }
 
-    // retrieve existing Stripe checkout session
+    // Retrieve existing Stripe Checkout Session
     const existingSession = await stripe.checkout.sessions.retrieve(
       pendingAdjustment.stripeCheckoutSessionId,
     );
@@ -252,7 +253,10 @@ export async function updateReservation(formData) {
     }
   }
 
-  // create additional payment
+  // --------------------------------------------------
+  // ADDITIONAL PAYMENT
+  // --------------------------------------------------
+
   if (difference > 0) {
     const { data: adjustment, error: adjustmentError } = await supabaseAdmin
       .from("reservation_adjustments")
@@ -274,7 +278,7 @@ export async function updateReservation(formData) {
       throw new Error("Could not create payment adjustment");
     }
 
-    // create stripe checkout session
+    // Create Stripe Checkout Session
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: [
@@ -305,7 +309,7 @@ export async function updateReservation(formData) {
       cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${bookingId}`,
     });
 
-    // save stripe session id
+    // Save Stripe session ID
     const { error: sessionUpdateError } = await supabaseAdmin
       .from("reservation_adjustments")
       .update({
@@ -318,11 +322,13 @@ export async function updateReservation(formData) {
       throw new Error("Could not save Stripe checkout session");
     }
 
-    // redirect customer to stripe
+    // Redirect customer to Stripe
     redirect(checkoutSession.url);
   }
 
-  // create refund
+  // --------------------------------------------------
+  // REFUND
+  // --------------------------------------------------
   else if (difference < 0) {
     if (!booking.stripePaymentIntentId) {
       throw new Error("Original payment intent is missing");
@@ -330,7 +336,7 @@ export async function updateReservation(formData) {
 
     const refundAmount = Math.abs(difference);
 
-    // create refund adjustment
+    // Create refund adjustment
     const { data: adjustment, error: adjustmentError } = await supabaseAdmin
       .from("reservation_adjustments")
       .insert({
@@ -351,8 +357,7 @@ export async function updateReservation(formData) {
       throw new Error("Could not create refund adjustment");
     }
 
-    // request refund through stripe
-
+    // Request refund through Stripe
     let refund;
 
     try {
@@ -431,9 +436,18 @@ export async function updateReservation(formData) {
       console.error("Unexpected Stripe refund status:", refund.status);
       throw new Error(`Unexpected refund status: ${refund.status}`);
     }
+
+    refreshReservation();
+
+    // This is the only branch that redirects with a refund ID.
+    redirect(
+      `/account/reservations/edit/${bookingId}?refundId=${adjustment.id}`,
+    );
   }
 
-  // update reservation without price difference
+  // --------------------------------------------------
+  // NO PRICE DIFFERENCE
+  // --------------------------------------------------
   else {
     const { error } = await supabaseAdmin
       .from("bookings")
@@ -447,16 +461,18 @@ export async function updateReservation(formData) {
     if (error) {
       throw new Error("Could not update reservation");
     }
-  }
 
-  revalidatePath("/account/reservations");
-  revalidatePath(`/account/reservations/edit/${bookingId}`);
+    refreshReservation();
+
+    // Clear any previous refundId from the URL.
+    redirect(`/account/reservations/edit/${bookingId}`);
+  }
 }
 
-export async function getRefundStatus(bookingId) {
+export async function getRefundStatus(bookingId, adjustmentId) {
   const { guestId } = await requireGuest();
 
-  const booking = await getBooking(bookingId, guestId);
+  const booking = await getBooking(Number(bookingId), guestId);
 
   if (!booking) {
     throw new Error("Reservation not found.");
@@ -465,10 +481,9 @@ export async function getRefundStatus(bookingId) {
   const { data, error } = await supabaseAdmin
     .from("reservation_adjustments")
     .select("id, amount, status")
+    .eq("id", Number(adjustmentId))
     .eq("bookingId", Number(bookingId))
     .eq("type", "refund")
-    .order("created_at", { ascending: false })
-    .limit(1)
     .maybeSingle();
 
   if (error) {
