@@ -18,7 +18,9 @@ export async function signInAction() {
 export async function signOutAction() {
   await signOut({ redirectTo: "/" });
 }
-
+// ========================================
+// UPDATE GUEST
+// ========================================
 export async function updateGuestProfile(formData) {
   const { guestId } = await requireGuest();
 
@@ -57,6 +59,88 @@ export async function updateGuestProfile(formData) {
   revalidatePath("/account/profile");
 }
 
+// ========================================
+// CONTACT FORM
+// ========================================
+export async function sendContactEnquiry(prevState, formData) {
+  const name = formData.get("name")?.trim();
+  const email = formData.get("email")?.trim();
+  const enquiry = formData.get("enquiry");
+  const arrival = formData.get("arrival");
+  const guests = formData.get("guests");
+  const message = formData.get("message")?.trim();
+
+  if (!name || !email || !enquiry || !message) {
+    return {
+      status: "error",
+      message: "Please complete all required fields.",
+    };
+  }
+
+  // validate input values
+  const validEnquiries = ["accommodation", "experiences", "booking", "other"];
+
+  const validGuests = ["1", "2", "3", "4", "5+"];
+
+  if (
+    name.length > 100 ||
+    email.length > 254 ||
+    message.length > 5000 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !validEnquiries.includes(enquiry) ||
+    !validGuests.includes(guests)
+  ) {
+    return {
+      status: "error",
+      message: "Please check your submitted details.",
+    };
+  }
+
+  //Send email using Resend
+  try {
+    const { error } = await resend.emails.send({
+      from: "Jailoo <onboarding@resend.dev>",
+      to: process.env.CONTACT_EMAIL,
+      replyTo: email,
+      subject: `New Jailoo enquiry: ${enquiry}`,
+      text: `
+          Name: ${name}
+          Email: ${email}
+          Enquiry: ${enquiry}
+          Arrival: ${arrival || "Not specified"}
+          Guests: ${guests || "Not specified"}
+
+          Message:
+          ${message}
+      `,
+    });
+
+    if (error) {
+      console.error("Resend error:", error);
+
+      return {
+        status: "error",
+        message: "Unable to send your enquiry. Please try again.",
+      };
+    }
+
+    return {
+      status: "success",
+      message: "Thank you for reaching out. We'll be in touch soon.",
+    };
+  } catch (error) {
+    console.error("Contact form error:", error);
+
+    return {
+      status: "error",
+      message: "Something went wrong. Please try again later.",
+    };
+  }
+}
+
+// ========================================
+// DELETE RESERVATION
+// ========================================
 export async function deleteReservation(bookingId) {
   const { guestId } = await requireGuest();
 
@@ -76,452 +160,79 @@ export async function deleteReservation(bookingId) {
   revalidatePath("/account/reservations");
 }
 
-export async function updateReservation(formData) {
-  const bookingId = Number(formData.get("bookingId"));
-  const numGuests = Number(formData.get("numGuests"));
+// ========================================
+// SHARED HELPERS
+// ========================================
 
-  const rawExperienceId = formData.get("experienceId");
-  const experienceId = rawExperienceId ? Number(rawExperienceId) : null;
+function parsePositiveInteger(value, errorMessage) {
+  const parsed = Number(value);
 
-  // Authenticate user
-  const { guestId } = await requireGuest();
-
-  // Validate form data
-  if (!Number.isInteger(bookingId) || bookingId < 1) {
-    throw new Error("Invalid booking ID");
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new Error(errorMessage);
   }
 
-  if (!Number.isInteger(numGuests) || numGuests < 1) {
-    throw new Error("Invalid guest count");
-  }
-
-  if (
-    rawExperienceId &&
-    (!Number.isInteger(experienceId) || experienceId < 1)
-  ) {
-    throw new Error("Invalid experience");
-  }
-
-  // Retrieve booking
-  const booking = await getBooking(bookingId, guestId);
-
-  if (!booking) {
-    throw new Error("Reservation not found");
-  }
-
-  // Validate guest capacity
-  const yurt = await getYurtPrice(booking.yurtId);
-
-  if (!yurt || numGuests > yurt.capacity) {
-    throw new Error("Invalid number of guests");
-  }
-
-  // Prevent editing expired or inactive unpaid reservations
-  if (!booking.isPaid && booking.status !== "unconfirmed") {
-    throw new Error("This reservation can no longer be edited");
-  }
-
-  // Helper to refresh reservation pages
-  const refreshReservation = () => {
-    revalidatePath("/account/reservations");
-    revalidatePath(`/account/reservations/${bookingId}`);
-    revalidatePath(`/account/reservations/edit/${bookingId}`);
-  };
-
-  // Calculate breakfast price difference
-  if (booking.hasBreakfast && booking.breakfastPrice == null) {
-    throw new Error("Breakfast price is missing from this reservation");
-  }
-
-  const oldBreakfastCost = booking.hasBreakfast
-    ? Number(booking.breakfastPrice) * booking.numGuests * booking.numNights
-    : 0;
-
-  const newBreakfastCost = booking.hasBreakfast
-    ? Number(booking.breakfastPrice) * numGuests * booking.numNights
-    : 0;
-
-  const difference = Number((newBreakfastCost - oldBreakfastCost).toFixed(2));
-
-  // --------------------------------------------------
-  // UNPAID RESERVATION
-  // --------------------------------------------------
-
-  if (!booking.isPaid) {
-    const newTotalPrice = Number(
-      (Number(booking.totalPrice) + difference).toFixed(2),
-    );
-
-    // Expire existing Stripe Checkout Session if one exists
-    if (booking.stripeSessionId) {
-      const existingSession = await stripe.checkout.sessions.retrieve(
-        booking.stripeSessionId,
-      );
-
-      if (existingSession.status === "open") {
-        await stripe.checkout.sessions.expire(existingSession.id);
-      }
-
-      if (existingSession.status === "complete") {
-        throw new Error(
-          existingSession.payment_status === "paid"
-            ? "Payment has already been received. Please wait for confirmation."
-            : "Checkout has already been completed. Please try again later.",
-        );
-      }
-    }
-
-    const { error } = await supabaseAdmin
-      .from("bookings")
-      .update({
-        numGuests,
-        experienceId,
-        totalPrice: newTotalPrice,
-        stripeSessionId: null,
-      })
-      .eq("id", bookingId)
-      .eq("guestId", guestId)
-      .eq("status", "unconfirmed");
-
-    if (error) {
-      console.error(error);
-      throw new Error("Could not update reservation");
-    }
-
-    refreshReservation();
-
-    // No refund was created, so don't include a refundId.
-    redirect(`/account/reservations/edit/${bookingId}`);
-  }
-
-  // --------------------------------------------------
-  // CHECK FOR EXISTING PENDING ADJUSTMENTS
-  // --------------------------------------------------
-
-  const { data: pendingAdjustment, error: pendingError } = await supabaseAdmin
-    .from("reservation_adjustments")
-    .select("id, status, stripeCheckoutSessionId")
-    .eq("bookingId", bookingId)
-    .in("status", ["pending_payment", "pending_refund", "processing_refund"])
-    .maybeSingle();
-
-  if (pendingError) {
-    throw new Error("Could not check pending reservation adjustments");
-  }
-
-  if (pendingAdjustment) {
-    // Refunds must finish before another edit
-    if (pendingAdjustment.status !== "pending_payment") {
-      throw new Error(
-        "A refund is still being processed. Please try again later.",
-      );
-    }
-
-    if (!pendingAdjustment.stripeCheckoutSessionId) {
-      throw new Error(
-        "Your previous payment attempt needs to be checked. Please contact support.",
-      );
-    }
-
-    // Retrieve existing Stripe Checkout Session
-    const existingSession = await stripe.checkout.sessions.retrieve(
-      pendingAdjustment.stripeCheckoutSessionId,
-    );
-
-    if (existingSession.status === "open") {
-      redirect(existingSession.url);
-    }
-
-    if (existingSession.status === "expired") {
-      const { error } = await supabaseAdmin
-        .from("reservation_adjustments")
-        .update({ status: "failed" })
-        .eq("id", pendingAdjustment.id)
-        .eq("status", "pending_payment");
-
-      if (error) {
-        throw new Error("Could not reset the previous payment attempt");
-      }
-    }
-
-    if (existingSession.status === "complete") {
-      throw new Error(
-        existingSession.payment_status === "paid"
-          ? "Your payment was received. Your reservation is being updated."
-          : "Your payment is being processed. Please try again later.",
-      );
-    }
-  }
-
-  // --------------------------------------------------
-  // ADDITIONAL PAYMENT
-  // --------------------------------------------------
-
-  if (difference > 0) {
-    const { data: adjustment, error: adjustmentError } = await supabaseAdmin
-      .from("reservation_adjustments")
-      .insert({
-        bookingId,
-        oldNumGuests: booking.numGuests,
-        newNumGuests: numGuests,
-        oldExperienceId: booking.experienceId,
-        newExperienceId: experienceId,
-        amount: difference,
-        type: "charge",
-        status: "pending_payment",
-      })
-      .select()
-      .single();
-
-    if (adjustmentError) {
-      console.error(adjustmentError);
-      throw new Error("Could not create payment adjustment");
-    }
-
-    // Create Stripe Checkout Session
-    const checkoutSession = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: [
-        {
-          price_data: {
-            currency: "usd",
-            product_data: {
-              name: "Reservation adjustment – additional breakfast",
-            },
-            unit_amount: Math.round(difference * 100),
-          },
-          quantity: 1,
-        },
-      ],
-      metadata: {
-        type: "reservation_adjustment",
-        adjustmentId: String(adjustment.id),
-        bookingId: String(bookingId),
-      },
-      payment_intent_data: {
-        metadata: {
-          type: "reservation_adjustment",
-          adjustmentId: String(adjustment.id),
-          bookingId: String(bookingId),
-        },
-      },
-      success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/adjustment-success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${bookingId}`,
-    });
-
-    // Save Stripe session ID
-    const { error: sessionUpdateError } = await supabaseAdmin
-      .from("reservation_adjustments")
-      .update({
-        stripeCheckoutSessionId: checkoutSession.id,
-      })
-      .eq("id", adjustment.id);
-
-    if (sessionUpdateError) {
-      console.error(sessionUpdateError);
-      throw new Error("Could not save Stripe checkout session");
-    }
-
-    // Redirect customer to Stripe
-    redirect(checkoutSession.url);
-  }
-
-  // --------------------------------------------------
-  // REFUND
-  // --------------------------------------------------
-  else if (difference < 0) {
-    if (!booking.stripePaymentIntentId) {
-      throw new Error("Original payment intent is missing");
-    }
-
-    const refundAmount = Math.abs(difference);
-
-    // Create refund adjustment
-    const { data: adjustment, error: adjustmentError } = await supabaseAdmin
-      .from("reservation_adjustments")
-      .insert({
-        bookingId,
-        oldNumGuests: booking.numGuests,
-        newNumGuests: numGuests,
-        oldExperienceId: booking.experienceId,
-        newExperienceId: experienceId,
-        amount: refundAmount,
-        type: "refund",
-        status: "pending_refund",
-      })
-      .select()
-      .single();
-
-    if (adjustmentError) {
-      console.error(adjustmentError);
-      throw new Error("Could not create refund adjustment");
-    }
-
-    // Request refund through Stripe
-    let refund;
-
-    try {
-      refund = await stripe.refunds.create(
-        {
-          payment_intent: booking.stripePaymentIntentId,
-          amount: Math.round(refundAmount * 100),
-          metadata: {
-            type: "reservation_adjustment",
-            adjustmentId: String(adjustment.id),
-            bookingId: String(bookingId),
-          },
-        },
-        {
-          idempotencyKey: `reservation-refund-${adjustment.id}`,
-        },
-      );
-    } catch (error) {
-      console.error("Stripe refund creation failed:", error);
-
-      await supabaseAdmin
-        .from("reservation_adjustments")
-        .update({ status: "failed" })
-        .eq("id", adjustment.id)
-        .eq("status", "pending_refund");
-
-      throw new Error("Could not process reservation refund");
-    }
-
-    // Save Stripe refund ID and mark it as processing
-    const { error: refundUpdateError } = await supabaseAdmin
-      .from("reservation_adjustments")
-      .update({
-        stripeRefundId: refund.id,
-        status: "processing_refund",
-      })
-      .eq("id", adjustment.id)
-      .in("status", ["pending_refund", "processing_refund"]);
-
-    if (refundUpdateError) {
-      console.error("Could not save Stripe refund:", refundUpdateError);
-      throw new Error("Refund created but its details could not be saved");
-    }
-
-    // Handle the status returned directly by Stripe
-    if (refund.status === "succeeded") {
-      const { error: completionError } = await supabaseAdmin.rpc(
-        "complete_reservation_refund",
-        {
-          p_adjustment_id: adjustment.id,
-          p_stripe_refund_id: refund.id,
-        },
-      );
-
-      if (completionError) {
-        console.error("Refund completion failed:", completionError);
-        throw new Error(
-          "Refund succeeded, but the reservation update could not be completed",
-        );
-      }
-    } else if (refund.status === "pending") {
-      console.log("Refund is still processing:", refund.id);
-    } else if (["failed", "canceled"].includes(refund.status)) {
-      const { error } = await supabaseAdmin
-        .from("reservation_adjustments")
-        .update({ status: "failed" })
-        .eq("id", adjustment.id)
-        .eq("status", "processing_refund");
-
-      if (error) {
-        throw new Error("Could not update failed refund status");
-      }
-
-      throw new Error("Stripe could not complete the refund");
-    } else {
-      console.error("Unexpected Stripe refund status:", refund.status);
-      throw new Error(`Unexpected refund status: ${refund.status}`);
-    }
-
-    refreshReservation();
-
-    // This is the only branch that redirects with a refund ID.
-    redirect(
-      `/account/reservations/edit/${bookingId}?refundId=${adjustment.id}`,
-    );
-  }
-
-  // --------------------------------------------------
-  // NO PRICE DIFFERENCE
-  // --------------------------------------------------
-  else {
-    const { error } = await supabaseAdmin
-      .from("bookings")
-      .update({
-        numGuests,
-        experienceId,
-      })
-      .eq("id", bookingId)
-      .eq("guestId", guestId);
-
-    if (error) {
-      throw new Error("Could not update reservation");
-    }
-
-    refreshReservation();
-
-    // Clear any previous refundId from the URL.
-    redirect(`/account/reservations/edit/${bookingId}`);
-  }
+  return parsed;
 }
 
-export async function getRefundStatus(bookingId, adjustmentId) {
-  const { guestId } = await requireGuest();
-
-  const booking = await getBooking(Number(bookingId), guestId);
-
-  if (!booking) {
-    throw new Error("Reservation not found.");
+function parseOptionalPositiveInteger(value, errorMessage) {
+  if (value === null || value === undefined || value === "") {
+    return null;
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("reservation_adjustments")
-    .select("id, amount, status")
-    .eq("id", Number(adjustmentId))
-    .eq("bookingId", Number(bookingId))
-    .eq("type", "refund")
-    .maybeSingle();
-
-  if (error) {
-    console.error("Refund status error:", error);
-    throw new Error("Could not retrieve refund status.");
-  }
-
-  return data;
+  return parsePositiveInteger(value, errorMessage);
 }
 
-// ----------------------- CREATE BOOKING ----------
-/////////////////////////////////////////////////////
+function validateGuestCount(numGuests, capacity) {
+  const guests = parsePositiveInteger(numGuests, "Invalid number of guests");
+
+  if (guests > capacity) {
+    throw new Error("Guest count exceeds yurt capacity");
+  }
+
+  return guests;
+}
+
+function calculateBreakfastCost(
+  breakfastPrice,
+  numGuests,
+  numNights,
+  hasBreakfast = true,
+) {
+  if (!hasBreakfast) return 0;
+
+  const price = Number(breakfastPrice);
+
+  if (!Number.isFinite(price) || price < 0) {
+    throw new Error("Invalid breakfast price");
+  }
+
+  return price * numGuests * numNights;
+}
+
+function roundMoney(value) {
+  return Number(Number(value).toFixed(2));
+}
+
+// ========================================
+// CREATE BOOKING
+// ========================================
 // validate booking form
 function validateBookingForm(formData, yurt) {
   const breakfastValue = formData.get("hasBreakfast");
-  const numGuests = Number(formData.get("numGuests"));
 
   if (!["true", "false"].includes(breakfastValue)) {
     throw new Error("Invalid breakfast selection");
   }
 
-  if (!Number.isInteger(numGuests) || numGuests < 1) {
-    throw new Error("Invalid number of guests");
-  }
+  const numGuests = validateGuestCount(
+    formData.get("numGuests"),
+    yurt.capacity,
+  );
 
-  if (numGuests > yurt.capacity) {
-    throw new Error("Guest count exceeds yurt capacity");
-  }
-
-  const experienceValue = formData.get("experienceId");
-  const experienceId = experienceValue ? Number(experienceValue) : null;
-
-  if (
-    experienceId !== null &&
-    (!Number.isInteger(experienceId) || experienceId < 1)
-  ) {
-    throw new Error("Invalid experience selection");
-  }
+  const experienceId = parseOptionalPositiveInteger(
+    formData.get("experienceId"),
+    "Invalid experience selection",
+  );
 
   const observations = formData.get("observations");
 
@@ -536,20 +247,22 @@ function validateBookingForm(formData, yurt) {
 
 // validate booking dates
 function validateBookingDates(startDate, endDate) {
-  console.log("BOOKING DATE DEBUG:", {
-    startDate,
-    endDate,
-    startDateType: typeof startDate,
-    endDateType: typeof endDate,
-  });
-  const start = new Date(`${startDate}T00:00:00Z`);
-  const end = new Date(`${endDate}T00:00:00Z`);
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
   if (
-    !startDate ||
-    !endDate ||
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime()) ||
+    typeof startDate !== "string" ||
+    typeof endDate !== "string" ||
+    !datePattern.test(startDate) ||
+    !datePattern.test(endDate)
+  ) {
+    throw new Error("Invalid booking dates");
+  }
+
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T00:00:00.000Z`);
+
+  // Reject impossible calendar dates, such as February 31.
+  if (
     start.toISOString().slice(0, 10) !== startDate ||
     end.toISOString().slice(0, 10) !== endDate ||
     end <= start
@@ -571,7 +284,7 @@ function calculateBookingPrice(
   numNights,
 ) {
   const regularPrice = Number(yurt.price);
-  const discount = Number(yurt.discount) || 0;
+  const discount = Number(yurt.discount ?? 0);
 
   if (
     !Number.isFinite(regularPrice) ||
@@ -584,15 +297,19 @@ function calculateBookingPrice(
   }
 
   const discountedPrice = regularPrice * (1 - discount / 100);
+
   const yurtPrice = discountedPrice * numNights;
 
-  const breakfastCost = hasBreakfast
-    ? breakfastPrice * numGuests * numNights
-    : 0;
+  const breakfastCost = calculateBreakfastCost(
+    breakfastPrice,
+    numGuests,
+    numNights,
+    hasBreakfast,
+  );
 
   return {
-    yurtPrice,
-    totalPrice: yurtPrice + breakfastCost,
+    yurtPrice: roundMoney(yurtPrice),
+    totalPrice: roundMoney(yurtPrice + breakfastCost),
   };
 }
 
@@ -657,22 +374,18 @@ async function saveStripeSessionId(bookingId, stripeSessionId, guestId) {
 }
 
 export async function continueBookingPayment(bookingId) {
-  // authenticate customer
   const { guestId } = await requireGuest();
 
-  // validate booking ID
   if (!Number.isInteger(Number(bookingId)) || Number(bookingId) < 1) {
     throw new Error("Invalid booking ID");
   }
 
-  // retrieve booking and verify ownership
   const booking = await getBooking(Number(bookingId), guestId);
 
   if (!booking) {
     throw new Error("Reservation not found");
   }
 
-  // check payment and booking status
   if (booking.isPaid || booking.status === "confirmed") {
     throw new Error("This reservation has already been paid");
   }
@@ -800,38 +513,36 @@ async function checkBookingAvailability(yurtId, startDate, endDate) {
   }
 }
 
+// CREATE BOOKING
 export async function createBooking(bookingData, formData) {
-  // authenticate user
   const { guestId } = await requireGuest();
 
-  // retrieve yurt and settings
-  const yurt = await getYurtPrice(bookingData.yurtId);
+  const yurtId = parsePositiveInteger(bookingData.yurtId, "Invalid yurt ID");
+
+  const yurt = await getYurtPrice(yurtId);
 
   if (!yurt) {
     throw new Error("Yurt not found");
   }
 
   const settings = await getYurtSettings();
-  const breakfastPrice = Number(settings.breakfastPrice);
+  const breakfastPrice = Number(settings?.breakfastPrice);
 
   if (!Number.isFinite(breakfastPrice) || breakfastPrice < 0) {
     throw new Error("Invalid breakfast price");
   }
 
-  // validate booking form
   const { hasBreakfast, numGuests, experienceId, observations } =
     validateBookingForm(formData, yurt);
 
-  // validate booking dates
   const { startDate, endDate, numNights } = validateBookingDates(
     bookingData.startDate,
     bookingData.endDate,
   );
 
-  // check booking availability
-  await checkBookingAvailability(bookingData.yurtId, startDate, endDate);
+  await checkBookingAvailability(yurtId, startDate, endDate);
 
-  // calculate booking price
+  // calculate prices on the server
   const { yurtPrice, totalPrice } = calculateBookingPrice(
     yurt,
     breakfastPrice,
@@ -840,15 +551,14 @@ export async function createBooking(bookingData, formData) {
     numNights,
   );
 
-  // set temporary booking hold (31 minutes)
+  //temp bookign hold
   const holdExpiresAt = new Date(Date.now() + 31 * 60 * 1000);
 
-  // prepare booking data
   const newBooking = {
     startDate,
     endDate,
     numNights,
-    yurtId: bookingData.yurtId,
+    yurtId,
     guestId,
     numGuests,
     experienceId,
@@ -862,90 +572,429 @@ export async function createBooking(bookingData, formData) {
     holdExpiresAt: holdExpiresAt.toISOString(),
   };
 
-  // create pending booking in supabase
   const booking = await createBookingRecord(newBooking);
 
-  // revalidate yurt page
-  revalidatePath(`/yurts/${bookingData.yurtId}`);
+  revalidatePath(`/yurts/${yurtId}`);
 
-  // redirect to pending reservation page
   redirect(`/account/reservations/${booking.id}`);
 }
 
-// ------------------------ CONTACT FORM QUERY
-///////////////////////////
-export async function sendContactEnquiry(prevState, formData) {
-  const name = formData.get("name")?.trim();
-  const email = formData.get("email")?.trim();
-  const enquiry = formData.get("enquiry");
-  const arrival = formData.get("arrival");
-  const guests = formData.get("guests");
-  const message = formData.get("message")?.trim();
+// ========================================
+// UPDATE RESERVATION
+// ========================================
 
-  if (!name || !email || !enquiry || !message) {
-    return {
-      status: "error",
-      message: "Please complete all required fields.",
-    };
+function refreshReservationPaths(bookingId) {
+  revalidatePath("/account/reservations");
+  revalidatePath(`/account/reservations/${bookingId}`);
+  revalidatePath(`/account/reservations/edit/${bookingId}`);
+}
+
+function calculateBreakfastDifference(booking, newNumGuests) {
+  if (booking.hasBreakfast && booking.breakfastPrice == null) {
+    throw new Error("Breakfast price is missing from this reservation");
   }
 
-  // validate input values
-  const validEnquiries = ["accommodation", "experiences", "booking", "other"];
+  const oldBreakfastCost = calculateBreakfastCost(
+    booking.breakfastPrice,
+    booking.numGuests,
+    booking.numNights,
+    booking.hasBreakfast,
+  );
 
-  const validGuests = ["1", "2", "3", "4", "5+"];
+  const newBreakfastCost = calculateBreakfastCost(
+    booking.breakfastPrice,
+    newNumGuests,
+    booking.numNights,
+    booking.hasBreakfast,
+  );
 
-  if (
-    name.length > 100 ||
-    email.length > 254 ||
-    message.length > 5000 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    !validEnquiries.includes(enquiry) ||
-    !validGuests.includes(guests)
-  ) {
-    return {
-      status: "error",
-      message: "Please check your submitted details.",
-    };
+  return roundMoney(newBreakfastCost - oldBreakfastCost);
+}
+
+export async function updateReservation(formData) {
+  const { guestId } = await requireGuest();
+
+  const bookingId = parsePositiveInteger(
+    formData.get("bookingId"),
+    "Invalid booking ID",
+  );
+
+  const numGuests = parsePositiveInteger(
+    formData.get("numGuests"),
+    "Invalid guest count",
+  );
+
+  const experienceId = parseOptionalPositiveInteger(
+    formData.get("experienceId"),
+    "Invalid experience",
+  );
+
+  // get the booking
+  const booking = await getBooking(bookingId, guestId);
+
+  if (!booking) {
+    throw new Error("Reservation not found");
   }
 
-  //Send email using Resend
-  try {
-    const { error } = await resend.emails.send({
-      from: "Jailoo <onboarding@resend.dev>",
-      to: process.env.CONTACT_EMAIL,
-      replyTo: email,
-      subject: `New Jailoo enquiry: ${enquiry}`,
-      text: `
-          Name: ${name}
-          Email: ${email}
-          Enquiry: ${enquiry}
-          Arrival: ${arrival || "Not specified"}
-          Guests: ${guests || "Not specified"}
+  // validate guest capacity
+  const yurt = await getYurtPrice(booking.yurtId);
 
-          Message:
-          ${message}
-      `,
-    });
+  if (!yurt || numGuests > yurt.capacity) {
+    throw new Error("Invalid number of guests");
+  }
 
-    if (error) {
-      console.error("Resend error:", error);
+  // prevent editing expired or inactive unpaid reservations
+  if (!booking.isPaid && booking.status !== "unconfirmed") {
+    throw new Error("This reservation can no longer be edited");
+  }
 
-      return {
-        status: "error",
-        message: "Unable to send your enquiry. Please try again.",
-      };
+  // get breakfast price difference
+  const difference = calculateBreakfastDifference(booking, numGuests);
+
+  // --------------------------------------------------
+  // UNPAID RESERVATION
+  // --------------------------------------------------
+
+  if (!booking.isPaid) {
+    const newTotalPrice = roundMoney(Number(booking.totalPrice) + difference);
+
+    // expire existing stripe checkout sesh  if one exists
+    if (booking.stripeSessionId) {
+      const existingSession = await stripe.checkout.sessions.retrieve(
+        booking.stripeSessionId,
+      );
+
+      if (existingSession.status === "open") {
+        await stripe.checkout.sessions.expire(existingSession.id);
+      }
+
+      if (existingSession.status === "complete") {
+        throw new Error(
+          existingSession.payment_status === "paid"
+            ? "Payment has already been received. Please wait for confirmation."
+            : "Checkout has already been completed. Please try again later.",
+        );
+      }
     }
 
-    return {
-      status: "success",
-      message: "Thank you for reaching out. We'll be in touch soon.",
-    };
-  } catch (error) {
-    console.error("Contact form error:", error);
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({
+        numGuests,
+        experienceId,
+        totalPrice: newTotalPrice,
+        stripeSessionId: null,
+      })
+      .eq("id", bookingId)
+      .eq("guestId", guestId)
+      .eq("status", "unconfirmed");
 
-    return {
-      status: "error",
-      message: "Something went wrong. Please try again later.",
-    };
+    if (error) {
+      console.error(error);
+      throw new Error("Could not update reservation");
+    }
+
+    refreshReservationPaths(bookingId);
+
+    // No refund was created, so don't include a refundId.
+    redirect(`/account/reservations/edit/${bookingId}`);
   }
+
+  // --------------------------------------------------
+  // CHECK FOR EXISTING PENDING ADJUSTMENTS
+  // --------------------------------------------------
+
+  const { data: pendingAdjustment, error: pendingError } = await supabaseAdmin
+    .from("reservation_adjustments")
+    .select("id, status, stripeCheckoutSessionId")
+    .eq("bookingId", bookingId)
+    .in("status", ["pending_payment", "pending_refund", "processing_refund"])
+    .maybeSingle();
+
+  if (pendingError) {
+    throw new Error("Could not check pending reservation adjustments");
+  }
+
+  if (pendingAdjustment) {
+    // refunds must finish before another edit
+    if (pendingAdjustment.status !== "pending_payment") {
+      throw new Error(
+        "A refund is still being processed. Please try again later.",
+      );
+    }
+
+    if (!pendingAdjustment.stripeCheckoutSessionId) {
+      throw new Error(
+        "Your previous payment attempt needs to be checked. Please contact support.",
+      );
+    }
+
+    // get existing  checkout session
+    const existingSession = await stripe.checkout.sessions.retrieve(
+      pendingAdjustment.stripeCheckoutSessionId,
+    );
+
+    if (existingSession.status === "open") {
+      redirect(existingSession.url);
+    }
+
+    if (existingSession.status === "expired") {
+      const { error } = await supabaseAdmin
+        .from("reservation_adjustments")
+        .update({ status: "failed" })
+        .eq("id", pendingAdjustment.id)
+        .eq("status", "pending_payment");
+
+      if (error) {
+        throw new Error("Could not reset the previous payment attempt");
+      }
+    }
+
+    if (existingSession.status === "complete") {
+      throw new Error(
+        existingSession.payment_status === "paid"
+          ? "Your payment was received. Your reservation is being updated."
+          : "Your payment is being processed. Please try again later.",
+      );
+    }
+  }
+
+  // --------------------------------------------------
+  // ADDITIONAL PAYMENT
+  // --------------------------------------------------
+
+  if (difference > 0) {
+    const { data: adjustment, error: adjustmentError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .insert({
+        bookingId,
+        oldNumGuests: booking.numGuests,
+        newNumGuests: numGuests,
+        oldExperienceId: booking.experienceId,
+        newExperienceId: experienceId,
+        amount: difference,
+        type: "charge",
+        status: "pending_payment",
+      })
+      .select()
+      .single();
+
+    if (adjustmentError) {
+      console.error(adjustmentError);
+      throw new Error("Could not create payment adjustment");
+    }
+
+    // create stripe checkout sesh
+    const checkoutSession = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: "Reservation adjustment – additional breakfast",
+            },
+            unit_amount: Math.round(difference * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        type: "reservation_adjustment",
+        adjustmentId: String(adjustment.id),
+        bookingId: String(bookingId),
+      },
+      payment_intent_data: {
+        metadata: {
+          type: "reservation_adjustment",
+          adjustmentId: String(adjustment.id),
+          bookingId: String(bookingId),
+        },
+      },
+      success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/adjustment-success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/account/reservations/edit/${bookingId}`,
+    });
+
+    // save stripe session ID
+    const { error: sessionUpdateError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .update({
+        stripeCheckoutSessionId: checkoutSession.id,
+      })
+      .eq("id", adjustment.id);
+
+    if (sessionUpdateError) {
+      console.error(sessionUpdateError);
+      throw new Error("Could not save Stripe checkout session");
+    }
+
+    redirect(checkoutSession.url);
+  }
+
+  // --------------------------------------------------
+  // REFUND
+  // --------------------------------------------------
+  else if (difference < 0) {
+    if (!booking.stripePaymentIntentId) {
+      throw new Error("Original payment intent is missing");
+    }
+
+    const refundAmount = Math.abs(difference);
+
+    // create refund adjustment
+    const { data: adjustment, error: adjustmentError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .insert({
+        bookingId,
+        oldNumGuests: booking.numGuests,
+        newNumGuests: numGuests,
+        oldExperienceId: booking.experienceId,
+        newExperienceId: experienceId,
+        amount: refundAmount,
+        type: "refund",
+        status: "pending_refund",
+      })
+      .select()
+      .single();
+
+    if (adjustmentError) {
+      console.error(adjustmentError);
+      throw new Error("Could not create refund adjustment");
+    }
+
+    // request refund through Stripe
+    let refund;
+
+    try {
+      refund = await stripe.refunds.create(
+        {
+          payment_intent: booking.stripePaymentIntentId,
+          amount: Math.round(refundAmount * 100),
+          metadata: {
+            type: "reservation_adjustment",
+            adjustmentId: String(adjustment.id),
+            bookingId: String(bookingId),
+          },
+        },
+        {
+          idempotencyKey: `reservation-refund-${adjustment.id}`,
+        },
+      );
+    } catch (error) {
+      console.error("Stripe refund creation failed:", error);
+
+      await supabaseAdmin
+        .from("reservation_adjustments")
+        .update({ status: "failed" })
+        .eq("id", adjustment.id)
+        .eq("status", "pending_refund");
+
+      throw new Error("Could not process reservation refund");
+    }
+
+    // save Stripe refund ID and mark it as processing
+    const { error: refundUpdateError } = await supabaseAdmin
+      .from("reservation_adjustments")
+      .update({
+        stripeRefundId: refund.id,
+        status: "processing_refund",
+      })
+      .eq("id", adjustment.id)
+      .in("status", ["pending_refund", "processing_refund"]);
+
+    if (refundUpdateError) {
+      console.error("Could not save Stripe refund:", refundUpdateError);
+      throw new Error("Refund created but its details could not be saved");
+    }
+
+    // handle the status returned directly by Stripe
+    if (refund.status === "succeeded") {
+      const { error: completionError } = await supabaseAdmin.rpc(
+        "complete_reservation_refund",
+        {
+          p_adjustment_id: adjustment.id,
+          p_stripe_refund_id: refund.id,
+        },
+      );
+
+      if (completionError) {
+        console.error("Refund completion failed:", completionError);
+        throw new Error(
+          "Refund succeeded, but the reservation update could not be completed",
+        );
+      }
+    } else if (refund.status === "pending") {
+      console.log("Refund is still processing:", refund.id);
+    } else if (["failed", "canceled"].includes(refund.status)) {
+      const { error } = await supabaseAdmin
+        .from("reservation_adjustments")
+        .update({ status: "failed" })
+        .eq("id", adjustment.id)
+        .eq("status", "processing_refund");
+
+      if (error) {
+        throw new Error("Could not update failed refund status");
+      }
+
+      throw new Error("Stripe could not complete the refund");
+    } else {
+      console.error("Unexpected Stripe refund status:", refund.status);
+      throw new Error(`Unexpected refund status: ${refund.status}`);
+    }
+
+    refreshReservationPaths(bookingId);
+
+    // this is the only branch that redirects with a refund ID.
+    redirect(
+      `/account/reservations/edit/${bookingId}?refundId=${adjustment.id}`,
+    );
+  }
+
+  // --------------------------------------------------
+  // NO PRICE DIFFERENCE
+  // --------------------------------------------------
+  else {
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({
+        numGuests,
+        experienceId,
+      })
+      .eq("id", bookingId)
+      .eq("guestId", guestId);
+
+    if (error) {
+      throw new Error("Could not update reservation");
+    }
+
+    refreshReservationPaths(bookingId);
+
+    // Clear any previous refundId from the URL.
+    redirect(`/account/reservations/edit/${bookingId}`);
+  }
+}
+
+export async function getRefundStatus(bookingId, adjustmentId) {
+  const { guestId } = await requireGuest();
+
+  const booking = await getBooking(Number(bookingId), guestId);
+
+  if (!booking) {
+    throw new Error("Reservation not found.");
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("reservation_adjustments")
+    .select("id, amount, status")
+    .eq("id", Number(adjustmentId))
+    .eq("bookingId", Number(bookingId))
+    .eq("type", "refund")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Refund status error:", error);
+    throw new Error("Could not retrieve refund status.");
+  }
+
+  return data;
 }
